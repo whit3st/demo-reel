@@ -236,7 +236,7 @@ importers:
         specifier: ^0.80.0
         version: 0.80.0
       oxlint:
-        specifier: ^1.95.0
+        specifier: ^1.96.0
         version: 1.96.0
       typescript:
         specifier: ^7.0.2
