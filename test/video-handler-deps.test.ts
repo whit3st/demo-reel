@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
   mkdirMock,
@@ -24,6 +24,7 @@ const {
   contextMock,
   browserMock,
   videoMock,
+  reencodeVideoMock,
 } = vi.hoisted(() => ({
   mkdirMock: vi.fn(),
   readFileMock: vi.fn(),
@@ -49,6 +50,7 @@ const {
   pageMock: { close: vi.fn(), video: vi.fn(), goto: vi.fn() },
   contextMock: {
     newPage: vi.fn(),
+    newCDPSession: vi.fn(),
     setDefaultTimeout: vi.fn(),
     close: vi.fn(),
   },
@@ -57,6 +59,7 @@ const {
     close: vi.fn(),
   },
   videoMock: { path: vi.fn() },
+  reencodeVideoMock: vi.fn(),
 }));
 
 vi.mock("fs/promises", () => ({
@@ -95,6 +98,21 @@ vi.mock("../src/runner.js", () => ({
 }));
 
 import { runDemo as runDemoMock } from "../src/runner.js";
+
+vi.mock("../src/ffmpeg/utils.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/ffmpeg/utils.js")>();
+  return {
+    ...actual,
+    measureMediaDurationMs: vi.fn(actual.measureMediaDurationMs),
+    reencodeVideo: reencodeVideoMock,
+  };
+});
+
+import { measureMediaDurationMs } from "../src/ffmpeg/utils.js";
+import { buildCameraFilter, buildCameraSendcmd } from "../src/ffmpeg/camera-filter.js";
+import { planCameraPath } from "../src/runner/camera-plan.js";
+import { demoReelConfigSchema, type DemoReelConfigInput } from "../src/schemas.js";
+import type { CameraEvent } from "../src/runner/camera-events.js";
 
 vi.mock("playwright", () => ({
   chromium: { launch: launchMock },
@@ -784,5 +802,88 @@ describe("runVideoScenario", () => {
     await expect(runVideoScenario(config, "/out/demo.mp4", "/cfg/config.yaml")).rejects.toThrow(
       "boom",
     );
+  });
+});
+
+describe("runVideoScenario camera", () => {
+  const STARTED_AT = 1_000_000;
+  const VIEWPORT = { width: 1280, height: 720 };
+  const cameraConfig = demoReelConfigSchema.parse({
+    video: { resolution: VIEWPORT, zoom: { mode: "manual" } },
+    cursor: {
+      start: { x: 100, y: 100 },
+      persistPosition: false,
+      type: "dot",
+      size: 10,
+      borderWidth: 2,
+      borderColor: "#000",
+      shadowColor: "#fff",
+    },
+    motion: {
+      moveDurationMs: 500,
+      moveStepsMin: 20,
+      stepsPerPx: 10,
+      clickDelayMs: 100,
+      curve: { offsetRatio: 0.1, offsetMin: 5, offsetMax: 50, easing: "easeInOutCubic" },
+    },
+    typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
+    timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
+    steps: [{ action: "goto", url: "https://example.com" }],
+  } as DemoReelConfigInput);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(Date, "now").mockReturnValue(STARTED_AT);
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    launchMock.mockResolvedValue(browserMock);
+    browserMock.newContext.mockResolvedValue(contextMock);
+    contextMock.newPage.mockResolvedValue(pageMock);
+    contextMock.newCDPSession.mockResolvedValue({ send: vi.fn() });
+    videoMock.path.mockResolvedValue("/tmp/video.webm");
+    pageMock.video.mockReturnValue(videoMock);
+    pageMock.close.mockResolvedValue(undefined);
+    contextMock.close.mockResolvedValue(undefined);
+    browserMock.close.mockResolvedValue(undefined);
+    mkdirMock.mockResolvedValue(undefined);
+    writeFileMock.mockResolvedValue(undefined);
+    unlinkMock.mockResolvedValue(undefined);
+    rmdirMock.mockResolvedValue(undefined);
+    reencodeVideoMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("renders the logged camera from the recording's own start, untrimmed", async () => {
+    const events: CameraEvent[] = [
+      { kind: "engage", atMs: STARTED_AT + 1000, zoom: 1.5, rect: null, source: "step" },
+      { kind: "release", atMs: STARTED_AT + 3000 },
+    ];
+    vi.mocked(runDemoMock).mockResolvedValue({ sceneTimestamps: [], cameraEvents: events });
+    vi.mocked(measureMediaDurationMs).mockResolvedValue(5000);
+
+    await runVideoScenario(cameraConfig, "/out/demo.webm", "/cfg/config.yaml");
+
+    const [scriptPath, script] = writeFileMock.mock.calls[0];
+    expect(script).toBe(
+      buildCameraSendcmd(
+        planCameraPath(events, {
+          originMs: STARTED_AT,
+          durationMs: 5000,
+          fps: 25,
+          viewport: VIEWPORT,
+        }),
+        { trimStartMs: 0, captureScale: 2, viewport: VIEWPORT },
+      ),
+    );
+    expect(reencodeVideoMock).toHaveBeenCalledWith("/tmp/video.webm", "/out/demo.webm", {
+      videoFilter: buildCameraFilter({
+        scriptPath: String(scriptPath),
+        captureScale: 2,
+        viewport: VIEWPORT,
+      }),
+    });
+    expect(copyFileMock).not.toHaveBeenCalled();
   });
 });

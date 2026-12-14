@@ -11,7 +11,11 @@ import {
   type NarrationPlacement,
 } from "./audio-processor.js";
 import { narrationManifestSchema } from "./narration-manifest.js";
-import { measureMediaDurationMs, reencodeVideo, type VideoTrim } from "./ffmpeg/utils.js";
+import { measureMediaDurationMs, reencodeVideo, tempName, type VideoTrim } from "./ffmpeg/utils.js";
+import { buildCameraFilter, buildCameraSendcmd, type VideoFilter } from "./ffmpeg/camera-filter.js";
+import { planCameraPath } from "./runner/camera-plan.js";
+import type { CameraEvent } from "./runner/camera-events.js";
+import type { ViewportSize } from "./runner/camera-math.js";
 import {
   loadSession,
   saveSession,
@@ -37,6 +41,7 @@ export interface VideoResult {
   browser: Browser;
   tempVideoPath: string;
   captureScale: CaptureScale;
+  recordingStartedAt?: number;
   /** Detaches the SIGINT cleanup target opened with this browser. */
   unregisterCleanup?: () => void;
 }
@@ -179,6 +184,7 @@ export async function startRecording(
     browser: session.browser,
     tempVideoPath: "",
     captureScale: session.captureScale,
+    recordingStartedAt: session.recordingStartedAt,
     unregisterCleanup: registerSessionCleanup(session),
   };
 }
@@ -216,6 +222,55 @@ export async function stopRecording(
 
 // Re-exported so pipeline context and callers keep one import site.
 export type { RecordingTimeline, VideoTimeMapping } from "./narration-placement.js";
+
+export interface CameraTrack {
+  events: readonly CameraEvent[];
+  recordingStartedAt: number;
+  captureScale: CaptureScale;
+  viewport: ViewportSize;
+}
+
+const CAMERA_FPS = 25;
+
+const zooms = (camera: CameraTrack): boolean =>
+  camera.events.some((event) => event.kind === "engage");
+
+const rendersCamera = (camera: CameraTrack | undefined): camera is CameraTrack =>
+  camera !== undefined && (camera.captureScale === 2 || zooms(camera));
+
+type CameraEncodeOptions = { videoFilter?: VideoFilter };
+
+async function withCameraFilter<T>(
+  camera: CameraTrack | undefined,
+  tempVideoPath: string,
+  trimStartMs: number,
+  encode: (options: CameraEncodeOptions) => Promise<T>,
+): Promise<T> {
+  if (!rendersCamera(camera)) return encode({});
+  const { captureScale, viewport } = camera;
+  if (!zooms(camera)) return encode({ videoFilter: buildCameraFilter({ captureScale, viewport }) });
+
+  const frames = planCameraPath(camera.events, {
+    originMs: camera.recordingStartedAt,
+    durationMs: await measureMediaDurationMs(tempVideoPath),
+    fps: CAMERA_FPS,
+    viewport,
+  });
+  const tempDir = join(process.cwd(), ".demo-reel-temp");
+  const scriptPath = join(tempDir, tempName("camera", ".txt"));
+  await mkdir(tempDir, { recursive: true });
+  await fsWriteFile(
+    scriptPath,
+    buildCameraSendcmd(frames, { trimStartMs, captureScale, viewport }),
+    "utf-8",
+  );
+  try {
+    return await encode({ videoFilter: buildCameraFilter({ scriptPath, captureScale, viewport }) });
+  } finally {
+    await unlink(scriptPath);
+  }
+}
+
 export async function processVideoWithAudio(
   tempVideoPath: string,
   outputPath: string,
@@ -223,7 +278,7 @@ export async function processVideoWithAudio(
   configPath: string,
   sceneTimestamps: SceneTimestamp[],
   narrationSyncMode: string = "auto",
-  options: { timeline?: RecordingTimeline; span?: VideoSpan } = {},
+  options: { timeline?: RecordingTimeline; span?: VideoSpan; camera?: CameraTrack } = {},
 ): Promise<{
   finalPath: string;
   narrationPlacements: NarrationPlacement[];
@@ -249,11 +304,20 @@ export async function processVideoWithAudio(
       const { preRollMs, tailMs } = options.timeline!;
       const durationMs = recordedMs - preRollMs - tailMs;
       if (durationMs > 0) {
-        await reencodeVideo(tempVideoPath, outputPath, {
-          trim: { startMs: preRollMs, durationMs },
-        });
+        await withCameraFilter(options.camera, tempVideoPath, preRollMs, (camera) =>
+          reencodeVideo(tempVideoPath, outputPath, {
+            trim: { startMs: preRollMs, durationMs },
+            ...camera,
+          }),
+        );
         return { finalPath: outputPath, narrationPlacements: [], warnings: [], videoTime };
       }
+    }
+    if (rendersCamera(options.camera)) {
+      await withCameraFilter(options.camera, tempVideoPath, 0, (camera) =>
+        reencodeVideo(tempVideoPath, outputPath, camera),
+      );
+      return { finalPath: outputPath, narrationPlacements: [], warnings: [], videoTime };
     }
     const { copyFile } = await import("fs/promises");
     await copyFile(tempVideoPath, outputPath);
@@ -332,16 +396,22 @@ export async function processVideoWithAudio(
     warnings.push(...overlaps.warnings);
   }
 
-  // Mix audio with video
-  const finalPath = await mergeAudioVideo({
-    ...(trim ? { trim } : {}),
-    videoPath: tempVideoPath,
-    outputPath,
-    audio: {
-      ...resolvedAudio,
-      narrationPlacements: narrationPlacements.length > 0 ? narrationPlacements : undefined,
-    },
-  });
+  const finalPath = await withCameraFilter(
+    options.camera,
+    tempVideoPath,
+    trim?.startMs ?? 0,
+    (camera) =>
+      mergeAudioVideo({
+        ...(trim ? { trim } : {}),
+        ...camera,
+        videoPath: tempVideoPath,
+        outputPath,
+        audio: {
+          ...resolvedAudio,
+          narrationPlacements: narrationPlacements.length > 0 ? narrationPlacements : undefined,
+        },
+      }),
+  );
 
   return { finalPath, narrationPlacements, warnings, videoTime };
 }
@@ -710,6 +780,15 @@ export async function runVideoScenario(
       : undefined;
 
     const tempVideoPath = await stopRecording(recording, saveSessionFn);
+    const camera: CameraTrack | undefined =
+      recording.recordingStartedAt === undefined
+        ? undefined
+        : {
+            events: demo.cameraEvents,
+            recordingStartedAt: recording.recordingStartedAt,
+            captureScale: recording.captureScale,
+            viewport: config.video.resolution,
+          };
 
     if (verbose) {
       if (config.audio?.narration || config.audio?.background) {
@@ -726,6 +805,7 @@ export async function runVideoScenario(
       configPath,
       sceneTimestamps,
       config.timing?.narrationSyncMode ?? "auto",
+      { camera },
     );
     const { finalPath, narrationPlacements, warnings } = processedVideo;
 

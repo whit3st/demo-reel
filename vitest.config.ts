@@ -1,10 +1,12 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+import { timingTests } from "./vitest.timing.config.js";
 
 export default defineConfig({
   test: {
     globals: true,
     environment: "node",
     include: ["test/**/*.test.ts"],
+    exclude: [...configDefaults.exclude, ...timingTests],
     testTimeout: 10000,
     hookTimeout: 10000,
     coverage: {

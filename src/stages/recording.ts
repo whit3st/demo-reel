@@ -62,7 +62,6 @@ export class RecordingStage implements Stage {
       });
       const demoEndedAt = Date.now();
       ctx.sceneTimestamps = sceneTimestamps;
-      ctx.cameraEvents = cameraEvents;
 
       if (ctx.dryRun) {
         reportDryRun(sceneTimestamps, startTime);
@@ -89,6 +88,12 @@ export class RecordingStage implements Stage {
         ctx.recordingTimeline = {
           preRollMs: Math.max(0, startTime - session.recordingStartedAt),
           tailMs: Math.max(0, (session.recordingEndedAt ?? demoEndedAt) - demoEndedAt),
+        };
+        ctx.cameraTrack = {
+          events: cameraEvents,
+          recordingStartedAt: session.recordingStartedAt,
+          captureScale: session.captureScale,
+          viewport: ctx.config.video.resolution,
         };
       }
     } catch (error) {

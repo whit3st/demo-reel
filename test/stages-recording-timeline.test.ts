@@ -53,7 +53,10 @@ describe("RecordingStage recording timeline", () => {
       return "/tmp/video.webm";
     });
     const ctx = {
-      config: { auth: { storage: { name: "demo", types: ["cookies"] } } },
+      config: {
+        auth: { storage: { name: "demo", types: ["cookies"] } },
+        video: { resolution: { width: 1280, height: 720 } },
+      },
       configPath: "/proj/.demo.tmp.json",
       verbose: false,
       headed: false,

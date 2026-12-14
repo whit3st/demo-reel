@@ -57,7 +57,7 @@ const toSeconds = (ms: number): string => String(Number((ms / 1000).toFixed(3)))
  * Unique name inside the shared temp directory. `Date.now()` alone collided
  * when two generations probed or converted audio in the same millisecond.
  */
-const tempName = (label: string, extension: string): string =>
+export const tempName = (label: string, extension: string): string =>
   `${label}-${process.pid}-${randomUUID()}${extension}`;
 
 /**

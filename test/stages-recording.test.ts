@@ -19,11 +19,19 @@ import { tmpdir } from "os";
 import { RecordingStage } from "../src/stages/recording.js";
 
 function makeCtx(dryRun: boolean) {
-  const session = { context: { id: "ctx" }, page: { id: "page" } };
+  const session: Record<string, unknown> = {
+    context: { id: "ctx" },
+    page: { id: "page" },
+    captureScale: 2,
+    recordingStartedAt: 1_000_000,
+  };
   const acquire = vi.fn().mockResolvedValue(session);
   const release = vi.fn().mockResolvedValue(dryRun ? null : "/tmp/video.webm");
   const ctx = {
-    config: { auth: { storage: { name: "demo", types: ["cookies"] } } },
+    config: {
+      auth: { storage: { name: "demo", types: ["cookies"] } },
+      video: { resolution: { width: 1280, height: 720 } },
+    },
     configPath: "/proj/.demo.tmp.json",
     verbose: false,
     headed: false,
@@ -71,14 +79,28 @@ describe("RecordingStage", () => {
     expect(ctx.tempVideoPath).toBe("/tmp/video.webm");
   });
 
-  it("stores the camera log from the demo run on the context", async () => {
-    const cameraEvents = [{ kind: "release", atMs: 10 }];
+  it("stores the camera track for the recording on the context", async () => {
+    const cameraEvents = [{ kind: "release", atMs: 1_000_010 }];
     runDemo.mockResolvedValue({ sceneTimestamps: [], cameraEvents });
     const { ctx } = makeCtx(false);
 
     await new RecordingStage().run(ctx);
 
-    expect(ctx.cameraEvents).toBe(cameraEvents);
+    expect(ctx.cameraTrack).toEqual({
+      events: cameraEvents,
+      recordingStartedAt: 1_000_000,
+      captureScale: 2,
+      viewport: { width: 1280, height: 720 },
+    });
+  });
+
+  it("stores no camera track when the recording start was never stamped", async () => {
+    const { ctx, session } = makeCtx(false);
+    delete session.recordingStartedAt;
+
+    await new RecordingStage().run(ctx);
+
+    expect(ctx.cameraTrack).toBeUndefined();
   });
 
   // generate() passes the working directory as configPath; the session must be
