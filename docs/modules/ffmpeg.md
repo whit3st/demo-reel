@@ -123,7 +123,7 @@ export const buildCameraFilter = (options: CameraFilterOptions): VideoFilter;
 frame that sets the `scale@cam` size and `crop@cam` origin. `buildCameraFilter()`
 returns the chain `sendcmd → scale@cam → crop@cam → scale=W:H:flags=lanczos`,
 where `W:H` is the output viewport; with no script path (camera capture but no
-zoom) it is only the Lanczos downscale from the 2× capture. The filter runs
+zoom) it is only the Lanczos downscale from the scaled capture. The filter runs
 inside the single final encode, never as an extra pass. Encoding with the
 camera is roughly 6× slower (5.3 s vs 0.8 s for 10 s of 1440p capture).
 

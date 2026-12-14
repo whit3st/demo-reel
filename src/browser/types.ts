@@ -1,4 +1,3 @@
-import type { CaptureScale } from "./capture-scale.js";
 import type { Browser, BrowserContext, Page } from "playwright";
 
 export interface BrowserSession {
@@ -6,8 +5,8 @@ export interface BrowserSession {
   context: BrowserContext;
   page: Page;
   isRecording: boolean;
-  /** Device pixels captured per CSS pixel; 2 when the post-production camera needs headroom to crop. */
-  captureScale: CaptureScale;
+  /** Device pixels captured per CSS pixel; above 1 when the post-production camera needs headroom to crop. */
+  captureScale: number;
   /**
    * Wall clock when the recording began, stamped as close to the first frame as
    * the API allows — immediately after the page that `recordVideo` captures is

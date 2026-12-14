@@ -7,9 +7,12 @@ import { demoReelConfigSchema } from "../src/schemas.js";
 import type { DemoReelConfig, DemoReelConfigInput } from "../src/schemas.js";
 import type { BrowserSession } from "../src/browser/types.js";
 
-const configWith = (zoomMode: "off" | "manual"): DemoReelConfig =>
+const configWith = (
+  zoomMode: "off" | "manual",
+  resolution: DemoReelConfigInput["video"]["resolution"] = { width: 1280, height: 720 },
+): DemoReelConfig =>
   demoReelConfigSchema.parse({
-    video: { resolution: { width: 1280, height: 720 }, zoom: { mode: zoomMode } },
+    video: { resolution, zoom: { mode: zoomMode } },
     cursor: {
       start: { x: 100, y: 100 },
       persistPosition: false,
@@ -84,6 +87,23 @@ describe("recording browser capture scale", () => {
     expect(metrics).toEqual([1280, 720, 2]);
     expect(matchesWide).toBe(true);
     expect(await probeSize(requirePath(videoPath))).toBe("2560x1440");
+  }, 30000);
+
+  it("caps a 2K camera capture at 3840x2160", async () => {
+    session = await launchRecordingBrowser(configWith("manual", "2K"), headed);
+    await session.page.setContent("<body>hello</body>");
+
+    const metrics = await session.page.evaluate(() => [
+      window.innerWidth,
+      window.innerHeight,
+      window.devicePixelRatio,
+    ]);
+    await session.page.waitForTimeout(500);
+    videoPath = await closeSession(session);
+
+    expect(session.captureScale).toBe(1.5);
+    expect(metrics).toEqual([2560, 1440, 1.5]);
+    expect(await probeSize(requirePath(videoPath))).toBe("3840x2160");
   }, 30000);
 
   it("keeps the 1x path for a default config", async () => {

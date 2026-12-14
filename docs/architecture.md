@@ -103,7 +103,7 @@ src/
 ├── browser/               # Browser lifecycle management (NEW)
 │   ├── pool.ts            # BrowserPool — manages browser lifecycle
 │   ├── launcher.ts        # Launch/stop recording
-│   ├── capture-scale.ts   # captureScaleFor(): 2x capture when the camera is used
+│   ├── capture-scale.ts   # captureScaleFor(): up to 2x capture when the camera is used
 │   └── types.ts           # BrowserSession
 │
 ├── ffmpeg/                # Single FFmpeg wrapper (NEW)
@@ -301,4 +301,4 @@ CI enforces the seams that prose used to: `scripts/check-architecture.mjs` rejec
 
 ### 7. Camera as post-production
 
-Zoom never touches the page. `CameraRecorder` (`runner/camera.ts`) logs timestamped events during `runDemo`; the pure `planCameraPath` (`runner/camera-plan.ts`) turns them into 25 fps `CameraFrame`s; `buildCameraSendcmd` / `buildCameraFilter` (`ffmpeg/camera-filter.ts`) turn those into an FFmpeg crop chain. `processVideoWithAudio` (`video-handler.ts`) applies the chain inside the one final encode (`reencodeVideo` for silent runs, `mergeAudioVideo` when there is audio). `captureScaleFor` (`browser/capture-scale.ts`) makes camera runs record at 2× so the crop stays sharp.
+Zoom never touches the page. `CameraRecorder` (`runner/camera.ts`) logs timestamped events during `runDemo`; the pure `planCameraPath` (`runner/camera-plan.ts`) turns them into 25 fps `CameraFrame`s; `buildCameraSendcmd` / `buildCameraFilter` (`ffmpeg/camera-filter.ts`) turn those into an FFmpeg crop chain. `processVideoWithAudio` (`video-handler.ts`) applies the chain inside the one final encode (`reencodeVideo` for silent runs, `mergeAudioVideo` when there is audio). `captureScaleFor` (`browser/capture-scale.ts`) makes camera runs record at up to 2×, capped at 3840×2160, so the crop stays sharp.

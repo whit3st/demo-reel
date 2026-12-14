@@ -386,7 +386,9 @@ the framing.
 Runs that can use the camera record at 2× device scale so the crop stays
 sharp, and the final encode takes roughly 6× longer (about 5 s instead of
 under 1 s for 10 s of 1440p capture). Output resolution is always
-`video.resolution`.
+`video.resolution`. The capture is capped at 3840×2160 so the browser keeps up:
+2K records at 1.5×, and 4K records at 1×, so a 4K zoom upscales the capture,
+looks softer, and the run warns about it.
 
 ```ts
 video: {

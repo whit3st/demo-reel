@@ -13,8 +13,13 @@ const frame = (timeMs: number, zoom: number, x: number, y: number): CameraFrame 
 const line = (t: string, sw: number, sh: number, x: number, y: number) =>
   `${t} [enter] scale@cam w ${sw}, [enter] scale@cam h ${sh}, [enter] crop@cam x ${x}, [enter] crop@cam y ${y};`;
 
-const sendcmd = (frames: CameraFrame[], trimStartMs = 0, captureScale: 1 | 2 = 2) =>
+const VIEWPORT_2K = { width: 2560, height: 1440 };
+
+const sendcmd = (frames: CameraFrame[], trimStartMs = 0, captureScale = 2) =>
   buildCameraSendcmd(frames, { trimStartMs, captureScale, viewport: VIEWPORT });
+
+const sendcmd2K = (frames: CameraFrame[]) =>
+  buildCameraSendcmd(frames, { trimStartMs: 0, captureScale: 1.5, viewport: VIEWPORT_2K });
 
 const lines = (script: string) => script.trim().split("\n");
 
@@ -58,6 +63,22 @@ describe("buildCameraSendcmd", () => {
     ]);
   });
 
+  it("frames a 1.5x capture in whole pixels inside its 3840x2160 window", () => {
+    expect(lines(sendcmd2K([frame(0, 1, 1280, 720)]))).toEqual([line("0.000", 3840, 2160, 0, 0)]);
+    expect(lines(sendcmd2K([frame(0, 1.5, 1280, 720)]))).toEqual([
+      line("0.000", 5760, 3240, 960, 540),
+    ]);
+    expect(lines(sendcmd2K([frame(0, 2, 1280, 720)]))).toEqual([
+      line("0.000", 7680, 4320, 1920, 1080),
+    ]);
+    expect(lines(sendcmd2K([frame(0, 1.3, 2560, 1440)]))).toEqual([
+      line("0.000", 4992, 2808, 1152, 648),
+    ]);
+    expect(lines(sendcmd2K([frame(0, 1.25, 1100, 700)]))).toEqual([
+      line("0.000", 4800, 2700, 143, 233),
+    ]);
+  });
+
   it("shifts times by the trim and re-emits the framing in force at the cut", () => {
     const script = sendcmd(
       [
@@ -95,6 +116,16 @@ describe("buildCameraFilter", () => {
     ).toEqual({
       chain:
         "sendcmd=f=/tmp/cam.txt,scale@cam=w=2560:h=1440,crop@cam=w=2560:h=1440:x=0:y=0,scale=1280:720:flags=lanczos",
+      scriptPath: "/tmp/cam.txt",
+    });
+  });
+
+  it("crops a 1.5x capture with a 3840x2160 window", () => {
+    expect(
+      buildCameraFilter({ scriptPath: "/tmp/cam.txt", captureScale: 1.5, viewport: VIEWPORT_2K }),
+    ).toEqual({
+      chain:
+        "sendcmd=f=/tmp/cam.txt,scale@cam=w=3840:h=2160,crop@cam=w=3840:h=2160:x=0:y=0,scale=2560:1440:flags=lanczos",
       scriptPath: "/tmp/cam.txt",
     });
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { demoReelConfigSchema } from "../src/schemas.js";
 import type { DemoReelConfigInput } from "../src/schemas.js";
-import { captureScaleFor } from "../src/browser/capture-scale.js";
+import { captureScaleFor, captureSize } from "../src/browser/capture-scale.js";
 
 const baseFields = (): DemoReelConfigInput =>
   ({
@@ -76,5 +76,37 @@ describe("captureScaleFor", () => {
       { action: "zoom", direction: "in" },
     ];
     expect(captureScaleFor(parse(input))).toBe(2);
+  });
+
+  it.each([
+    ["HD", 2],
+    ["FHD", 2],
+    ["2K", 1.5],
+    ["4K", 1],
+  ] as const)("caps the %s camera capture at 3840x2160 (scale %s)", (resolution, scale) => {
+    const input = baseConfig();
+    input.video = { resolution, zoom: { mode: "auto" } };
+    expect(captureScaleFor(parse(input))).toBe(scale);
+  });
+
+  it("never captures below 1x for a resolution above 4K", () => {
+    const input = baseConfig();
+    input.video = { resolution: { width: 5120, height: 2880 }, zoom: { mode: "auto" } };
+    expect(captureScaleFor(parse(input))).toBe(1);
+  });
+});
+
+describe("captureSize", () => {
+  it.each([
+    [{ width: 1280, height: 720 }, 2, { width: 2560, height: 1440 }],
+    [{ width: 1920, height: 1080 }, 2, { width: 3840, height: 2160 }],
+    [{ width: 2560, height: 1440 }, 1.5, { width: 3840, height: 2160 }],
+    [{ width: 3840, height: 2160 }, 1, { width: 3840, height: 2160 }],
+  ])("scales %o by %s to %o", (viewport, scale, expected) => {
+    expect(captureSize(viewport, scale)).toEqual(expected);
+  });
+
+  it("rounds a fractional capture to whole pixels", () => {
+    expect(captureSize({ width: 1001, height: 601 }, 1.5)).toEqual({ width: 1502, height: 902 });
   });
 });

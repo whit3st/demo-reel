@@ -40,7 +40,7 @@ export interface VideoResult {
   context: BrowserContext;
   browser: Browser;
   tempVideoPath: string;
-  captureScale: CaptureScale;
+  captureScale: number;
   recordingStartedAt?: number;
   /** Detaches the SIGINT cleanup target opened with this browser. */
   unregisterCleanup?: () => void;
@@ -153,7 +153,6 @@ import {
   closeSession as _closeSession,
 } from "./browser/launcher.js";
 import { registerSessionCleanup } from "./browser/cleanup.js";
-import type { CaptureScale } from "./browser/capture-scale.js";
 import type { BrowserSession } from "./browser/types.js";
 
 export async function startBrowser(
@@ -226,7 +225,7 @@ export type { RecordingTimeline, VideoTimeMapping } from "./narration-placement.
 export interface CameraTrack {
   events: readonly CameraEvent[];
   recordingStartedAt: number;
-  captureScale: CaptureScale;
+  captureScale: number;
   viewport: ViewportSize;
 }
 
@@ -235,8 +234,15 @@ const CAMERA_FPS = 25;
 const zooms = (camera: CameraTrack): boolean =>
   camera.events.some((event) => event.kind === "engage");
 
+const cameraWarnings = (camera: CameraTrack | undefined): string[] =>
+  camera !== undefined && camera.captureScale === 1 && zooms(camera)
+    ? [
+        "Camera zoom is upscaled: capture is capped at 3840x2160, so at this resolution zoomed shots look softer",
+      ]
+    : [];
+
 const rendersCamera = (camera: CameraTrack | undefined): camera is CameraTrack =>
-  camera !== undefined && (camera.captureScale === 2 || zooms(camera));
+  camera !== undefined && (camera.captureScale > 1 || zooms(camera));
 
 type CameraEncodeOptions = { videoFilter?: VideoFilter };
 
@@ -287,6 +293,7 @@ export async function processVideoWithAudio(
 }> {
   // Ensure output directory exists
   await mkdir(dirname(outputPath), { recursive: true });
+  const warnings = cameraWarnings(options.camera);
 
   let videoTime: VideoTimeMapping = { originMs: 0, scale: 1 };
   // Explicit opt-in rather than a default here: the policy lives in the schema
@@ -310,23 +317,22 @@ export async function processVideoWithAudio(
             ...camera,
           }),
         );
-        return { finalPath: outputPath, narrationPlacements: [], warnings: [], videoTime };
+        return { finalPath: outputPath, narrationPlacements: [], warnings, videoTime };
       }
     }
     if (rendersCamera(options.camera)) {
       await withCameraFilter(options.camera, tempVideoPath, 0, (camera) =>
         reencodeVideo(tempVideoPath, outputPath, camera),
       );
-      return { finalPath: outputPath, narrationPlacements: [], warnings: [], videoTime };
+      return { finalPath: outputPath, narrationPlacements: [], warnings, videoTime };
     }
     const { copyFile } = await import("fs/promises");
     await copyFile(tempVideoPath, outputPath);
-    return { finalPath: outputPath, narrationPlacements: [], warnings: [], videoTime };
+    return { finalPath: outputPath, narrationPlacements: [], warnings, videoTime };
   }
 
   const configDir = dirname(configPath);
   const resolvedAudio = resolveAudioPaths(audio, configDir) ?? {};
-  const warnings: string[] = [];
   let narrationPlacements: NarrationPlacement[] = [];
   let trim: VideoTrim | undefined;
 

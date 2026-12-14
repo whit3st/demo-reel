@@ -112,7 +112,7 @@ themselves, not from animating the page.
 
 **Follow feed:** `motion.ts` fires `MouseState.onPointerMove` per synthetic pointer position; `runDemo` wires it to `camera.pointer()`.
 
-**Capture scale:** `src/browser/capture-scale.ts` — `captureScaleFor(config)` returns `2` when the camera can be used (`video.zoom.mode` is not `"off"`, any scene zoom mode is not `"off"`, or any step is `zoom`), else `1`. Scale 2 launches Chromium with `--force-device-scale-factor=2` so the video is recorded at 2× resolution and crops stay sharp.
+**Capture scale:** `src/browser/capture-scale.ts` — `captureScaleFor(config)` returns `min(2, 3840 / width, 2160 / height)` (never below 1) when the camera can be used (`video.zoom.mode` is not `"off"`, any scene zoom mode is not `"off"`, or any step is `zoom`), else `1`: HD and FHD capture at 2, 2K at 1.5, 4K at 1. A scale above 1 launches Chromium with `--force-device-scale-factor=<scale>` and records at `captureSize(resolution, scale)` so crops stay sharp; at 1 the normal launch is kept, the zoom upscales the capture, and the run warns.
 
 ### `motion.ts` — Mouse Movement
 

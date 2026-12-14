@@ -20,7 +20,9 @@ The fix is a real camera: the page renders exactly as it would unzoomed and the
 - Zooming never changes the page: same layout, breakpoints, scroll and DOM as an
   unzoomed run.
 - Every allowed zoom level is sharp: `percent` maximum drops from 400 to 200
-  (user decision), matching the fixed 2× capture scale.
+  (user decision), matching the 2× capture scale. Above FHD the capture is
+  capped at 3840×2160, so 2K zooms past 150% and every 4K zoom upscale
+  (user decision, 2026-12-14; see Capture).
 - Same authoring surface: `video.zoom` (`mode`, `percent`, `deadZone`,
   `leadMs`, `settleMs`), `scenes[i].zoom` overrides, `{ action: "zoom" }` steps
   with `percent` / `target` / `direction`, layered as today.
@@ -63,6 +65,10 @@ The fix is a real camera: the page renders exactly as it would unzoomed and the
 - Scene timestamps live on the step clock; `planVideoTime` maps them onto the
   recording (pre-roll offset, scale check, trim). Today that mapping is only
   computed when narration exists.
+- Chromium's screencast cannot keep up with very large captures: 2× at 2K
+  (5120×2880) delivers ~16 fps and 2× at 4K (7680×4320) ~9 fps. The capture
+  is therefore capped at 3840×2160 (see Capture). _(User decision,
+  2026-12-14.)_
 
 ## Approaches
 
@@ -88,15 +94,21 @@ engine removed outright with no flag or deprecation.
 
 - When the camera can be used in a run — `video.zoom.mode !== "off"`, any scene
   override enabling it, or any `zoom` step — the recording browser launches at
-  capture scale 2 (flag + window size + `viewport: null`, exact viewport
-  enforced as in Constraints) and records at 2× `video.resolution`.
+  capture scale `min(2, 3840 / width, 2160 / height)` (flag + window size +
+  `viewport: null`, exact viewport enforced as in Constraints) and records at
+  that scale × `video.resolution`, rounded to whole pixels. HD and FHD capture
+  at 2, 2K at 1.5 (3840×2160), 4K at 1. _(User decision, 2026-12-14: replaces
+  the fixed scale 2.)_
+- When that scale comes out at 1 (4K), the run keeps the normal 1× launch
+  route, still renders the camera (the zoom upscales the capture and is
+  softer), and the run reports a one-line warning.
 - Otherwise recording is exactly as today (scale 1).
 - _(Builder's call)_ Headed mode must work too: it is an existing, supported
   way to run. The first task of the plan is a headed spike of the
   `setDeviceMetricsOverride` route. If it fails, stop and report rather than
   silently recording headed runs at 1×.
 - Screenshots (cover, step screenshots, error screenshots) keep their current
-  pixel size at scale 2 (`scale: "css"`).
+  pixel size at any capture scale (`scale: "css"`).
 
 ### Camera events (runner)
 
@@ -179,7 +191,8 @@ browser-style zoom.
 ### Breaking changes (CHANGELOG `Changed`)
 
 - Zoom no longer reflows the page; framing is applied to the video.
-- Runs with the camera record at 2× and take longer to encode.
+- Runs with the camera record at up to 2× (capped at 3840×2160) and take
+  longer to encode.
 - Camera timing no longer adds wall-clock time to steps, so camera runs get
   shorter (narration sync already reconciles against measured time).
 - `percent` accepts 100–200 (was 100–400) in `video.zoom`, `scenes[i].zoom`

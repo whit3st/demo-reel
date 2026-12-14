@@ -1,4 +1,4 @@
-import type { CaptureScale } from "../browser/capture-scale.js";
+import { captureSize } from "../browser/capture-scale.js";
 import type { CameraFrame } from "../runner/camera-events.js";
 import type { ViewportSize } from "../runner/camera-math.js";
 
@@ -9,13 +9,13 @@ export interface VideoFilter {
 
 interface SendcmdOptions {
   trimStartMs: number;
-  captureScale: CaptureScale;
+  captureScale: number;
   viewport: ViewportSize;
 }
 
 interface CameraFilterOptions {
   scriptPath?: string;
-  captureScale: CaptureScale;
+  captureScale: number;
   viewport: ViewportSize;
 }
 
@@ -29,13 +29,21 @@ const framingLine = (
   timeMs: number,
   { captureScale, viewport }: SendcmdOptions,
 ): string => {
-  const windowW = captureScale * viewport.width;
-  const windowH = captureScale * viewport.height;
-  const scaledW = even(windowW * frame.zoom);
-  const scaledH = even(windowH * frame.zoom);
-  const scale = captureScale * frame.zoom;
-  const x = clamp(Math.round(frame.centre.x * scale - windowW / 2), 0, scaledW - windowW);
-  const y = clamp(Math.round(frame.centre.y * scale - windowH / 2), 0, scaledH - windowH);
+  const window = captureSize(viewport, captureScale);
+  const scaledW = even(window.width * frame.zoom);
+  const scaledH = even(window.height * frame.zoom);
+  const scaleX = (window.width / viewport.width) * frame.zoom;
+  const scaleY = (window.height / viewport.height) * frame.zoom;
+  const x = clamp(
+    Math.round(frame.centre.x * scaleX - window.width / 2),
+    0,
+    scaledW - window.width,
+  );
+  const y = clamp(
+    Math.round(frame.centre.y * scaleY - window.height / 2),
+    0,
+    scaledH - window.height,
+  );
   const seconds = (timeMs / 1000).toFixed(3);
   return `${seconds} [enter] scale@cam w ${scaledW}, [enter] scale@cam h ${scaledH}, [enter] crop@cam x ${x}, [enter] crop@cam y ${y};`;
 };
@@ -64,11 +72,10 @@ export const buildCameraFilter = ({
   const downscale = `scale=${viewport.width}:${viewport.height}:flags=lanczos`;
   if (scriptPath === undefined) return { chain: downscale };
 
-  const windowW = captureScale * viewport.width;
-  const windowH = captureScale * viewport.height;
+  const window = captureSize(viewport, captureScale);
   const script = escapeGraphValue(escapeOptionValue(scriptPath));
   return {
-    chain: `sendcmd=f=${script},scale@cam=w=${windowW}:h=${windowH},crop@cam=w=${windowW}:h=${windowH}:x=0:y=0,${downscale}`,
+    chain: `sendcmd=f=${script},scale@cam=w=${window.width}:h=${window.height},crop@cam=w=${window.width}:h=${window.height}:x=0:y=0,${downscale}`,
     scriptPath,
   };
 };

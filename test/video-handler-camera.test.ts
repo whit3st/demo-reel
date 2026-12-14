@@ -230,6 +230,30 @@ describe("processVideoWithAudio camera rendering", () => {
     });
   });
 
+  describe("a 4K run with the capture capped at 1x", () => {
+    it("still renders the zoom and warns that it is upscaled", async () => {
+      const camera = track({ captureScale: 1 });
+
+      const result = await silent({ camera });
+
+      expect(writtenScript().content).toBe(expectedScript(camera, 0));
+      expect(result.warnings).toEqual([expect.stringContaining("upscaled")]);
+    });
+
+    it("warns on a narrated run too", async () => {
+      const result = await narrated({ camera: track({ captureScale: 1 }) });
+
+      expect(result.warnings).toContainEqual(expect.stringContaining("upscaled"));
+    });
+
+    it("does not warn when the capture has headroom or nothing zooms", async () => {
+      expect((await silent({ camera: track() })).warnings).toEqual([]);
+      expect((await silent({ camera: track({ captureScale: 1, events: [] }) })).warnings).toEqual(
+        [],
+      );
+    });
+  });
+
   describe("a narrated run", () => {
     it("hands mergeAudioVideo the camera filter, timed from the narration trim", async () => {
       const camera = track();
