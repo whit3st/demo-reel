@@ -344,6 +344,11 @@ describe("planCameraPath", () => {
     expectCentre(frameAt(frames, 2000), 800, 300);
   });
 
+  it("re-centres an untargeted auto shot on its action rect", () => {
+    const frames = plan([engage(1000, 1.5, null), action(2000, rectAround(800, 300))]);
+    expectCentre(frameAt(frames, 2000), 800, 300);
+  });
+
   it("keeps an untargeted step shot's centre through actions", () => {
     const frames = plan([engage(1000, 1.5, null, "step"), action(2000, rectAround(800, 300))]);
     expectCentre(frameAt(frames, 2000), 640, 360);

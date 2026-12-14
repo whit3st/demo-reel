@@ -113,7 +113,7 @@ class TimelineBuilder {
 
   private action(atMs: number, rect: Rect | null) {
     if (!this.shot || this.shot.released) return;
-    if (rect && this.shot.targeted) {
+    if (rect && (this.shot.source === "auto" || this.shot.targeted)) {
       pushTween(this.timeline.centre, atMs - this.shot.settings.leadMs, atMs, rectCentre(rect));
     }
     if (this.shot.source === "auto") {
