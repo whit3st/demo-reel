@@ -1,5 +1,5 @@
 import { resolveZoom, type ZoomSettings } from "../schemas.js";
-import type { CameraEvent, Rect } from "./camera-events.js";
+import type { CameraEvent, EngageSource, Rect } from "./camera-events.js";
 import type { ViewportSize } from "./camera-math.js";
 import type { Point } from "./types.js";
 
@@ -14,8 +14,12 @@ export type CameraTimeline = {
   pointer: Timed<Point>[];
 };
 
+type EngageEvent = Extract<CameraEvent, { kind: "engage" }>;
+
 type Shot = {
   zoom: number;
+  source: EngageSource;
+  targeted: boolean;
   settings: ZoomSettings;
   holdUntilMs: number | null;
   released: boolean;
@@ -61,7 +65,7 @@ class TimelineBuilder {
         this.timeline.pointer.push({ atMs: event.atMs, value: event.point });
         break;
       case "engage":
-        this.engage(event.atMs, event.zoom, event.rect);
+        this.engage(event);
         break;
       case "action":
         this.action(event.atMs, event.rect);
@@ -84,7 +88,7 @@ class TimelineBuilder {
     this.settings = next;
   }
 
-  private engage(atMs: number, zoom: number, rect: Rect | null) {
+  private engage({ atMs, zoom, rect, source }: EngageEvent) {
     const leadStartMs = atMs - this.settings.leadMs;
     const previous = this.shot;
     const merges = previous !== null && this.overlaps(previous, leadStartMs);
@@ -92,7 +96,14 @@ class TimelineBuilder {
     if (!merges) {
       this.easeOut();
     }
-    this.shot = { zoom: shotZoom, settings: this.settings, holdUntilMs: null, released: false };
+    this.shot = {
+      zoom: shotZoom,
+      source,
+      targeted: rect !== null,
+      settings: this.settings,
+      holdUntilMs: null,
+      released: false,
+    };
     pushTween(this.timeline.zoom, leadStartMs, atMs, shotZoom);
     if (rect) {
       pushTween(this.timeline.centre, leadStartMs, atMs, rectCentre(rect));
@@ -102,10 +113,12 @@ class TimelineBuilder {
 
   private action(atMs: number, rect: Rect | null) {
     if (!this.shot || this.shot.released) return;
-    if (rect) {
+    if (rect && this.shot.targeted) {
       pushTween(this.timeline.centre, atMs - this.shot.settings.leadMs, atMs, rectCentre(rect));
     }
-    this.shot.holdUntilMs = atMs + this.shot.settings.settleMs;
+    if (this.shot.source === "auto") {
+      this.shot.holdUntilMs = atMs + this.shot.settings.settleMs;
+    }
   }
 
   private release(atMs: number) {

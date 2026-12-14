@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolveZoom, type ZoomOverride } from "../src/schemas.js";
-import type { CameraEvent, CameraFrame, Rect } from "../src/runner/camera-events.js";
+import type { CameraEvent, CameraFrame, EngageSource, Rect } from "../src/runner/camera-events.js";
 import { easeInOutCubicAt, interpolate, MAX_PAN_PX_PER_SECOND } from "../src/runner/camera-math.js";
 import { planCameraPath } from "../src/runner/camera-plan.js";
 import type { Point } from "../src/runner/types.js";
@@ -27,11 +27,17 @@ const settings = (ms: number, overrides: ZoomOverride = {}): CameraEvent => ({
   settings: resolveZoom({ mode: "auto" }, overrides),
 });
 
-const engage = (ms: number, zoom: number, rect: Rect | null): CameraEvent => ({
+const engage = (
+  ms: number,
+  zoom: number,
+  rect: Rect | null,
+  source: EngageSource = "auto",
+): CameraEvent => ({
   kind: "engage",
   atMs: at(ms),
   zoom,
   rect,
+  source,
 });
 
 const action = (ms: number, rect: Rect | null = null): CameraEvent => ({
@@ -39,6 +45,8 @@ const action = (ms: number, rect: Rect | null = null): CameraEvent => ({
   atMs: at(ms),
   rect,
 });
+
+const release = (ms: number): CameraEvent => ({ kind: "release", atMs: at(ms) });
 
 const pointer = (ms: number, point: Point): CameraEvent => ({
   kind: "pointer",
@@ -237,8 +245,6 @@ describe("planCameraPath", () => {
   });
 
   it("eases out on release over max(leadMs, 200)", () => {
-    const release = (ms: number): CameraEvent => ({ kind: "release", atMs: at(ms) });
-
     const standard = plan([engage(1000, 1.5, rectAround(800, 400)), release(2000)]);
     expect(frameAt(standard, 2000).zoom).toBe(1.5);
     expect(frameAt(standard, 2240).zoom).toBeGreaterThan(1);
@@ -311,5 +317,52 @@ describe("planCameraPath", () => {
       expect(frame.zoom).toBe(1);
       expect(frame.centre).toEqual({ x: 640, y: 360 });
     }
+  });
+
+  it("holds a step shot through its actions until released", () => {
+    const held = plan(
+      [engage(1000, 1.5, rectAround(800, 400), "step"), action(2000), action(4000)],
+      8000,
+    );
+    for (const frame of framesBetween(held, 1000, 6000)) {
+      expect(frame.zoom).toBe(1.5);
+    }
+
+    const released = plan(
+      [engage(1000, 1.5, rectAround(800, 400), "step"), action(2000), action(4000), release(7000)],
+      8000,
+    );
+    expect(frameAt(released, 7000).zoom).toBe(1.5);
+    expect(firstFrameFrom(released, 7250).zoom).toBe(1);
+  });
+
+  it("re-centres a targeted step shot on its action rect", () => {
+    const frames = plan([
+      engage(1000, 1.5, rectAround(800, 400), "step"),
+      action(2000, rectAround(800, 300)),
+    ]);
+    expectCentre(frameAt(frames, 2000), 800, 300);
+  });
+
+  it("keeps an untargeted step shot's centre through actions", () => {
+    const frames = plan([engage(1000, 1.5, null, "step"), action(2000, rectAround(800, 300))]);
+    expectCentre(frameAt(frames, 2000), 640, 360);
+  });
+
+  it("lets an auto engagement replace a step shot and end after its settle", () => {
+    const frames = plan([
+      engage(1000, 1.5, rectAround(800, 400), "step"),
+      engage(3000, 1.5, rectAround(500, 300)),
+      action(3200),
+    ]);
+
+    for (const frame of framesBetween(frames, 1000, 3000)) {
+      expect(frame.zoom).toBe(1.5);
+    }
+    expectCentre(frameAt(frames, 3000), 500, 300);
+    expect(frameAt(frames, 3800).zoom).toBe(1.5);
+    const out = firstFrameFrom(frames, 3200 + 600 + 250);
+    expect(out.zoom).toBe(1);
+    expectCentre(out, 640, 360);
   });
 });
