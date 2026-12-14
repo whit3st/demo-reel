@@ -19,7 +19,17 @@ vi.mock("fs", () => ({
 }));
 
 import { buildFfmpegArgs, mergeAudioVideo, resolveAudioPaths } from "../src/audio-processor.js";
-import type { AudioConfig } from "../src/audio-processor.js";
+import type { AudioConfig, MergeOptions } from "../src/audio-processor.js";
+import { buildReencodeArgs } from "../src/ffmpeg/utils.js";
+
+const CAMERA = { chain: "sendcmd=f=/tmp/cam.txt,scale=1280:720", scriptPath: "/tmp/cam.txt" };
+
+const succeedingChild = () => ({
+  stderr: { on: vi.fn() },
+  on: vi.fn((evt: string, cb: (code: number | null) => void) => {
+    if (evt === "close") cb(0);
+  }),
+});
 
 // ── buildFfmpegArgs ──────────────────────────────────────────────
 describe("buildFfmpegArgs", () => {
@@ -179,6 +189,100 @@ describe("buildFfmpegArgs", () => {
   });
 });
 
+describe("buildFfmpegArgs with a video filter", () => {
+  const placements: NonNullable<MergeOptions["audio"]> = {
+    narrationPlacements: [
+      { sceneIndex: 0, narration: "Hi", clipPath: "/clips/0.mp3", startMs: 0, endMs: 500 },
+    ],
+  };
+
+  const valueAfter = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
+
+  it("runs the chain inside the narration filter_complex and maps its output", () => {
+    const args = buildFfmpegArgs("/in.mp4", "/out.mp4", placements, undefined, CAMERA);
+
+    expect(valueAfter(args, "-filter_complex")).toMatch(
+      /^\[0:v\]sendcmd=f=\/tmp\/cam\.txt,scale=1280:720\[v\];/,
+    );
+    expect(valueAfter(args, "-map")).toBe("[v]");
+    expect(args).not.toContain("0:v");
+    expect(args).not.toContain("-vf");
+  });
+
+  it("runs the chain inside the background mix filter_complex", () => {
+    const args = buildFfmpegArgs(
+      "/in.mp4",
+      "/out.mp4",
+      { background: "/bg.mp3" },
+      undefined,
+      CAMERA,
+    );
+
+    expect(valueAfter(args, "-filter_complex")).toContain(`[0:v]${CAMERA.chain}[v];`);
+    expect(valueAfter(args, "-map")).toBe("[v]");
+  });
+
+  it("uses -vf when there is no audio filtergraph", () => {
+    const args = buildFfmpegArgs("/in.mp4", "/out.mp4", {}, undefined, CAMERA);
+
+    expect(valueAfter(args, "-vf")).toBe(CAMERA.chain);
+    expect(args).not.toContain("-filter_complex");
+    expect(args).toContain("libx264");
+  });
+
+  it("uses -vf for undelayed narration, which needs no filtergraph", () => {
+    const args = buildFfmpegArgs("/in.mp4", "/out.mp4", { narration: "/n.mp3" }, undefined, CAMERA);
+
+    expect(valueAfter(args, "-vf")).toBe(CAMERA.chain);
+    expect(args).not.toContain("-filter_complex");
+  });
+});
+
+describe("buildReencodeArgs", () => {
+  it("cuts, filters and encodes H.264 for an mp4", () => {
+    expect(
+      buildReencodeArgs("/in.webm", "/out.mp4", {
+        trim: { startMs: 1500, durationMs: 4000 },
+        videoFilter: CAMERA,
+      }),
+    ).toEqual([
+      "-y",
+      "-ss",
+      "1.5",
+      "-i",
+      "/in.webm",
+      "-t",
+      "4",
+      "-vf",
+      CAMERA.chain,
+      "-c:v",
+      "libx264",
+      "-preset",
+      "fast",
+      "-crf",
+      "23",
+      "-an",
+      "/out.mp4",
+    ]);
+  });
+
+  it("encodes VP9 for a webm without a cut or a filter", () => {
+    expect(buildReencodeArgs("/in.webm", "/out.webm", {})).toEqual([
+      "-y",
+      "-i",
+      "/in.webm",
+      "-c:v",
+      "libvpx-vp9",
+      "-b:v",
+      "0",
+      "-crf",
+      "31",
+      "-an",
+      "/out.webm",
+    ]);
+  });
+});
+
 // ── resolveAudioPaths ─────────────────────────────────────────────
 describe("resolveAudioPaths", () => {
   it("returns undefined when audio is undefined", () => {
@@ -245,6 +349,22 @@ describe("mergeAudioVideo", () => {
 
     expect(result).toBe("/in.mp4");
     expect(spawnMock).not.toHaveBeenCalled();
+  });
+
+  it("encodes a silent video when it carries a video filter", async () => {
+    ffmpegStaticMock.mockResolvedValue("/opt/ffmpeg");
+    accessSyncMock.mockReturnValue(undefined);
+    spawnMock.mockReturnValue(succeedingChild());
+
+    const result = await mergeAudioVideo({
+      videoPath: "/in.webm",
+      outputPath: "/out.webm",
+      videoFilter: CAMERA,
+    });
+
+    expect(result).toBe("/out.mp4");
+    const args: unknown = spawnMock.mock.calls[0][1];
+    expect(args).toEqual(expect.arrayContaining(["-vf", CAMERA.chain, "/out.mp4"]));
   });
 
   it("returns input path when audio is empty", async () => {

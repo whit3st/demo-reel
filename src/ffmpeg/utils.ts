@@ -2,6 +2,7 @@ import { spawn } from "child_process";
 import { randomUUID } from "crypto";
 import { mkdir, writeFile, readFile, stat, unlink } from "fs/promises";
 import { join, resolve as pathResolve } from "path";
+import type { VideoFilter } from "./camera-filter.js";
 
 export interface AudioConfig {
   narration?: string;
@@ -41,6 +42,12 @@ export interface MergeOptions {
   outputPath: string;
   audio?: MixAudioConfig;
   trim?: VideoTrim;
+  videoFilter?: VideoFilter;
+}
+
+export interface ReencodeOptions {
+  trim?: VideoTrim;
+  videoFilter?: VideoFilter;
 }
 
 /** ffmpeg takes seconds; keep it short rather than emitting 3.9000000000000004. */
@@ -54,38 +61,40 @@ const tempName = (label: string, extension: string): string =>
   `${label}-${process.pid}-${randomUUID()}${extension}`;
 
 /**
- * Re-encode a slice of a video, for runs that have no audio to mix and so would
- * otherwise copy the file through untouched.
+ * Re-encode a video on its own, for runs with no audio to mix, so a cut or a
+ * video filter still applies instead of the file being copied through.
  */
-export async function trimVideo(
+export function buildReencodeArgs(
   inputPath: string,
   outputPath: string,
-  startMs: number,
-  durationMs: number,
-): Promise<void> {
-  const ffmpegPath = await getFfmpegPath();
-  if (!ffmpegPath) {
-    throw new Error("FFmpeg binary not found. Please ensure ffmpeg-static is installed correctly.");
-  }
-
+  { trim, videoFilter }: ReencodeOptions,
+): string[] {
   // VP9 for webm, H.264 otherwise — matching the container the caller asked
   // for, since the output extension is what decides how the file is played.
   const isWebm = outputPath.toLowerCase().endsWith(".webm");
 
-  await runFFmpeg(ffmpegPath, [
+  return [
     "-y",
-    "-ss",
-    toSeconds(startMs),
+    ...(trim ? ["-ss", toSeconds(trim.startMs)] : []),
     "-i",
     inputPath,
-    "-t",
-    toSeconds(durationMs),
+    ...(trim ? ["-t", toSeconds(trim.durationMs)] : []),
+    ...(videoFilter ? ["-vf", videoFilter.chain] : []),
     "-c:v",
     isWebm ? "libvpx-vp9" : "libx264",
     ...(isWebm ? ["-b:v", "0", "-crf", "31"] : ["-preset", "fast", "-crf", "23"]),
     "-an",
     outputPath,
-  ]);
+  ];
+}
+
+export async function reencodeVideo(
+  inputPath: string,
+  outputPath: string,
+  options: ReencodeOptions,
+): Promise<void> {
+  const ffmpegPath = await getFfmpegPath();
+  await runFFmpeg(ffmpegPath, buildReencodeArgs(inputPath, outputPath, options));
 }
 
 export async function getFfmpegPath(): Promise<string> {
@@ -298,10 +307,12 @@ export async function concatenateAudio(
 }
 
 export async function mergeAudioVideo(options: MergeOptions): Promise<string> {
-  const { videoPath, outputPath, audio, trim } = options;
-  const mixAudio = audio as MixAudioConfig | undefined;
+  const { videoPath, outputPath, audio = {}, trim, videoFilter } = options;
+  const hasAudio = Boolean(
+    audio.narration || audio.background || audio.narrationPlacements?.length,
+  );
 
-  if (!audio || (!audio.narration && !audio.background && !mixAudio?.narrationPlacements?.length)) {
+  if (!hasAudio && !videoFilter) {
     return videoPath;
   }
 
@@ -313,7 +324,7 @@ export async function mergeAudioVideo(options: MergeOptions): Promise<string> {
 
   const mp4OutputPath = outputPath.replace(/\.webm$/i, ".mp4");
 
-  const args = buildFfmpegArgs(videoPath, mp4OutputPath, audio, trim);
+  const args = buildFfmpegArgs(videoPath, mp4OutputPath, audio, trim, videoFilter);
 
   return new Promise((resolve, reject) => {
     const child = spawn(ffmpegPath, args, {
@@ -340,13 +351,89 @@ export async function mergeAudioVideo(options: MergeOptions): Promise<string> {
   });
 }
 
+interface AudioGraph {
+  filter: string;
+  output: string;
+}
+
+interface AudioMix {
+  inputs: string[];
+  graph?: AudioGraph;
+}
+
+function placementMix(audio: MixAudioConfig, placements: NarrationPlacement[]): AudioMix {
+  const inputs = placements.map((placement) => placement.clipPath);
+  if (audio.background) inputs.push(audio.background);
+
+  const narrationFilters = placements.map(
+    (placement, index) =>
+      `[${index + 1}:a]adelay=${placement.startMs}|${placement.startMs},volume=1[n${index}]`,
+  );
+  const narrationInputs = placements.map((_, index) => `[n${index}]`).join("");
+  const narrationMix =
+    placements.length === 1
+      ? `${narrationInputs}anull[narr]`
+      : `${narrationInputs}amix=inputs=${placements.length}:duration=longest:dropout_transition=0:normalize=0[narr]`;
+
+  if (audio.background) {
+    const backgroundInputIndex = placements.length + 1;
+    const bgVolume = audio.backgroundVolume ?? 0.3;
+    return {
+      inputs,
+      graph: {
+        filter: `${narrationFilters.join(";")};${narrationMix};[${backgroundInputIndex}:a]volume=${bgVolume}[bg];[narr][bg]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[out]`,
+        output: "[out]",
+      },
+    };
+  }
+  return {
+    inputs,
+    graph: { filter: `${narrationFilters.join(";")};${narrationMix}`, output: "[narr]" },
+  };
+}
+
+function trackMix(audio: AudioConfig): AudioMix {
+  const inputs = [audio.narration, audio.background].filter(
+    (input): input is string => input !== undefined,
+  );
+  const narrationDelay = audio.narrationDelay ?? 0;
+  const bgVolume = audio.backgroundVolume ?? 0.3;
+
+  if (audio.narration && audio.background) {
+    const narration =
+      narrationDelay > 0
+        ? `[1:a]adelay=${narrationDelay}|${narrationDelay}[delayed];[delayed]volume=1[narr]`
+        : `[1:a]volume=1[narr]`;
+    return {
+      inputs,
+      graph: {
+        filter: `${narration};[2:a]volume=${bgVolume}[bg];[narr][bg]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[out]`,
+        output: "[out]",
+      },
+    };
+  }
+  if (audio.background) {
+    return { inputs, graph: { filter: `[1:a]volume=${bgVolume}[aout]`, output: "[aout]" } };
+  }
+  if (audio.narration && narrationDelay > 0) {
+    return {
+      inputs,
+      graph: { filter: `[1:a]adelay=${narrationDelay}|${narrationDelay}[aout]`, output: "[aout]" },
+    };
+  }
+  return { inputs };
+}
+
 export function buildFfmpegArgs(
   videoPath: string,
   outputPath: string,
-  audio: AudioConfig,
+  audio: MixAudioConfig,
   trim?: VideoTrim,
+  videoFilter?: VideoFilter,
 ): string[] {
-  const mixAudio = audio as MixAudioConfig;
+  const placements = audio.narrationPlacements ?? [];
+  const mix = placements.length > 0 ? placementMix(audio, placements) : trackMix(audio);
+
   // `-ss` goes before `-i` so the decoder seeks rather than decoding and
   // discarding everything up to the cut. `-t` is an output option and bounds
   // the result; the audio inputs that follow are unaffected by either, which is
@@ -357,91 +444,21 @@ export function buildFfmpegArgs(
     "-i",
     videoPath,
     ...(trim ? ["-t", toSeconds(trim.durationMs)] : []),
+    ...mix.inputs.flatMap((input) => ["-i", input]),
   ];
 
-  let filterComplex = "";
-  const narrationDelay = audio.narrationDelay ?? 0;
-
-  if (mixAudio.narrationPlacements && mixAudio.narrationPlacements.length > 0) {
-    for (const placement of mixAudio.narrationPlacements) {
-      args.push("-i", placement.clipPath);
-    }
-
-    if (audio.background) {
-      args.push("-i", audio.background);
-    }
-
-    const narrationFilters = mixAudio.narrationPlacements.map(
-      (placement, index) =>
-        `[${index + 1}:a]adelay=${placement.startMs}|${placement.startMs},volume=1[n${index}]`,
-    );
-    const narrationInputs = mixAudio.narrationPlacements.map((_, index) => `[n${index}]`).join("");
-    const narrationMix =
-      mixAudio.narrationPlacements.length === 1
-        ? `${narrationInputs}anull[narr]`
-        : `${narrationInputs}amix=inputs=${mixAudio.narrationPlacements.length}:duration=longest:dropout_transition=0:normalize=0[narr]`;
-
-    if (audio.background) {
-      const backgroundInputIndex = mixAudio.narrationPlacements.length + 1;
-      const bgVolume = audio.backgroundVolume ?? 0.3;
-      filterComplex = `${narrationFilters.join(";")};${narrationMix};[${backgroundInputIndex}:a]volume=${bgVolume}[bg];[narr][bg]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[out]`;
-      args.push("-filter_complex", filterComplex, "-map", "0:v", "-map", "[out]");
-    } else {
-      filterComplex = `${narrationFilters.join(";")};${narrationMix}`;
-      args.push("-filter_complex", filterComplex, "-map", "0:v", "-map", "[narr]");
-    }
-
-    args.push(
-      "-c:v",
-      "libx264",
-      "-preset",
-      "fast",
-      "-crf",
-      "23",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "192k",
-      "-movflags",
-      "+faststart",
-      outputPath,
-    );
-
-    return args;
-  }
-
-  if (audio.narration) {
-    args.push("-i", audio.narration);
-  }
-
-  if (audio.background) {
-    args.push("-i", audio.background);
-  }
-
-  if (audio.narration && audio.background) {
-    const bgVolume = audio.backgroundVolume ?? 0.3;
-
-    if (narrationDelay > 0) {
-      const delayMs = narrationDelay;
-      filterComplex = `[1:a]adelay=${delayMs}|${delayMs}[delayed];[delayed]volume=1[narr];[2:a]volume=${bgVolume}[bg];[narr][bg]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[out]`;
-    } else {
-      filterComplex = `[1:a]volume=1[narr];[2:a]volume=${bgVolume}[bg];[narr][bg]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[out]`;
-    }
-
-    args.push("-filter_complex", filterComplex, "-map", "0:v", "-map", "[out]");
-  } else if (audio.background) {
-    const bgVolume = audio.backgroundVolume ?? 0.3;
-    args.push("-filter_complex", `[1:a]volume=${bgVolume}[aout]`, "-map", "0:v", "-map", "[aout]");
-  } else if (audio.narration && narrationDelay > 0) {
-    const delayMs = narrationDelay;
+  if (mix.graph) {
+    const videoGraph = videoFilter ? `[0:v]${videoFilter.chain}[v];` : "";
     args.push(
       "-filter_complex",
-      `[1:a]adelay=${delayMs}|${delayMs}[aout]`,
+      `${videoGraph}${mix.graph.filter}`,
       "-map",
-      "0:v",
+      videoFilter ? "[v]" : "0:v",
       "-map",
-      "[aout]",
+      mix.graph.output,
     );
+  } else if (videoFilter) {
+    args.push("-vf", videoFilter.chain);
   }
 
   args.push(

@@ -11,7 +11,7 @@ import {
   type NarrationPlacement,
 } from "./audio-processor.js";
 import { narrationManifestSchema } from "./narration-manifest.js";
-import { measureMediaDurationMs, trimVideo, type VideoTrim } from "./ffmpeg/utils.js";
+import { measureMediaDurationMs, reencodeVideo, type VideoTrim } from "./ffmpeg/utils.js";
 import {
   loadSession,
   saveSession,
@@ -249,7 +249,9 @@ export async function processVideoWithAudio(
       const { preRollMs, tailMs } = options.timeline!;
       const durationMs = recordedMs - preRollMs - tailMs;
       if (durationMs > 0) {
-        await trimVideo(tempVideoPath, outputPath, preRollMs, durationMs);
+        await reencodeVideo(tempVideoPath, outputPath, {
+          trim: { startMs: preRollMs, durationMs },
+        });
         return { finalPath: outputPath, narrationPlacements: [], warnings: [], videoTime };
       }
     }
