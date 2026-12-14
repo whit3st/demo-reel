@@ -34,12 +34,14 @@
 ### Task 1: Capture at device scale 2
 
 **Files:**
+
 - Create: `src/browser/capture-scale.ts`
 - Modify: `src/browser/launcher.ts` (`launchRecordingBrowser`), `src/browser/types.ts` (`BrowserSession`)
 - Modify: `src/stages/recording.ts`, `src/video-handler.ts` (cover screenshots: add `scale: "css"`)
 - Test: `test/capture-scale.test.ts`, `test/capture-scale.browser.test.ts`
 
 **Interfaces:**
+
 - Produces: `captureScaleFor(config: DemoReelConfig): 1 | 2`; `BrowserSession.captureScale: 1 | 2`
 
 - [ ] **Step 1: Unit tests for `captureScaleFor`**: returns 1 for default config; 2 when `video.zoom.mode` is `"manual"` or `"auto"`; 2 when any scene's `zoom.mode` is not `"off"`; 2 when `mode: "off"` but any step has `action: "zoom"`.
@@ -55,6 +57,7 @@
 ### Task 2: Zoom percent capped at 200
 
 **Files:**
+
 - Modify: `src/schemas/config.ts` (`zoomConfigSchema.percent`, `zoomOverrideSchema.percent`), `src/schemas/steps.ts` (`zoomStepSchema.percent`)
 - Test: `test/zoom-config.test.ts`
 
@@ -67,11 +70,13 @@
 ### Task 3: Pure camera planner
 
 **Files:**
+
 - Create: `src/runner/camera-events.ts` (types only), `src/runner/camera-plan.ts`
 - Modify: `src/runner/camera-math.ts` (drop `visualToLocal`, the "serialised by source" comments and constraints, `MAX_PAN_PX_PER_FRAME`; add `MAX_PAN_PX_PER_SECOND = 1800`)
 - Test: `test/camera-plan.test.ts`, `test/camera-math.test.ts` (remove `visualToLocal` cases)
 
 **Interfaces:**
+
 - Produces (in `camera-events.ts`):
   ```ts
   export type Rect = { x: number; y: number; width: number; height: number };
@@ -88,6 +93,7 @@
   `planCameraPath(events: readonly CameraEvent[], options: { originMs: number; durationMs: number; fps: number; viewport: ViewportSize }): CameraFrame[]`: one frame per `1000/fps` ms from 0 up to `durationMs`.
 
 Behaviour (each line is a test in `test/camera-plan.test.ts`, 1280×720, fps 25, settings `{ leadMs: 250, settleMs: 600, deadZone: 0.3 }` unless stated):
+
 - [ ] **Step 1: Write the failing tests**
   - `no events → every frame zoom 1, centre (640,360)`.
   - `engage zoom 1.5 at T with rect centred (900,500)`: frame at `T−250` zoom 1; frame at `T` zoom 1.5 and centre `(900,500)`; zoom strictly increasing between, eased with `easeInOutCubicAt`.
@@ -114,14 +120,17 @@ Behaviour (each line is a test in `test/camera-plan.test.ts`, 1280×720, fps 25,
 ### Task 4: Runner logs camera intent instead of driving the page
 
 **Files:**
+
 - Rewrite: `src/runner/camera.ts` → `CameraRecorder` only (delete the page script, `CameraController`, `ensureCameraOverlay`)
 - Modify: `src/runner/steps.ts` (replace `CameraController` use, delete `runPointerGesture` and the `ensureInstalled` calls), `src/runner/index.ts` (`runDemo`), `src/runner/step-simple.ts` (zoom step becomes a no-op outside a recording, with the reason), `src/runner/cursor.ts` (delete zoom compensation and the `__dsh_camera_zoom` listener), `src/runner.ts` barrel, `src/stages/recording.ts`, `src/video-handler.ts` (`runDemo` callers)
 - Delete: `test/camera.browser.test.ts`, `test/camera-engine.browser.test.ts`
 - Test: rewrite `test/camera-runner.test.ts`; add `test/camera-recorder.test.ts`; update `test/zoom-config.test.ts` (`chainsToNextTarget` cases go: chaining now lives in the planner)
 
 **Interfaces:**
+
 - Consumes: `CameraEvent`, `Rect` (Task 3)
 - Produces:
+
   ```ts
   export class CameraRecorder {
     constructor(settings: ZoomSettings, now?: () => number);
@@ -138,6 +147,7 @@ Behaviour (each line is a test in `test/camera-plan.test.ts`, 1280×720, fps 25,
   export const runDemo: (page, config, options?) => Promise<RunDemoResult>;
   export const measureRect: (locator: Locator) => Promise<Rect | null>; // prepareLocator + boundingBox
   ```
+
   `CameraRunContext` becomes `{ camera: CameraRecorder }` (no `nextStep`).
 
 - [ ] **Step 1: `test/camera-recorder.test.ts`** with an injected clock: `updateSettings` logs a `settings` event; `pointer` logs a `pointer` event only when the resolved mode is not `"off"` or a manual engagement is active; `engage(rect, 180)` logs zoom 1.8 and with no percent uses `settings.percent / 100`; `engage` with percent ≤ 100 logs `release`; `auto` is true only for mode `"auto"`.
@@ -150,19 +160,23 @@ Behaviour (each line is a test in `test/camera-plan.test.ts`, 1280×720, fps 25,
 ### Task 5: FFmpeg camera filter and one re-encode entry point
 
 **Files:**
+
 - Create: `src/ffmpeg/camera-filter.ts`
 - Modify: `src/ffmpeg/utils.ts` (`trimVideo` → `reencodeVideo`; `MergeOptions` and `buildFfmpegArgs` gain `videoFilter`; `mergeAudioVideo` encodes when a `videoFilter` is present even without audio)
 - Test: `test/camera-filter.test.ts`, `test/audio-processor.test.ts` (args), `test/camera-filter.integration.test.ts`
 
 **Interfaces:**
+
 - Consumes: `CameraFrame` (Task 3)
 - Produces:
+
   ```ts
   export interface VideoFilter { chain: string; scriptPath?: string }
   export const buildCameraSendcmd: (frames: CameraFrame[], o: { trimStartMs: number; captureScale: 1 | 2; viewport: ViewportSize }) => string;
   export const buildCameraFilter: (o: { scriptPath: string; captureScale: 1 | 2; viewport: ViewportSize }) => VideoFilter;
   export function reencodeVideo(input: string, output: string, o: { trim?: VideoTrim; videoFilter?: VideoFilter }): Promise<void>;
   ```
+
   Chain: `sendcmd=f=<script>,crop=w=<2W>:h=<2H>:x=0:y=0,scale=<W>:<H>:flags=lanczos` (initial crop = full frame). For scale 1 with no events the chain is `scale=W:H`.
 
 - [ ] **Step 1: Unit tests**: `buildCameraSendcmd` emits one line per frame at or after `trimStartMs`, with time `(timeMs − trimStartMs)/1000` to 3 decimals, of the form `t crop w <cw>, crop h <ch>, crop x <cx>, crop y <cy>;`; values in capture pixels, even integers, `cw = round(2W/zoom)`, with the crop inside `[0, 2W] × [0, 2H]`; frames before the trim are dropped except the last one, which is re-emitted at `0.000`. `buildFfmpegArgs` with a `videoFilter` and narration puts `[0:v]<chain>[v]` into `-filter_complex` and maps `[v]`; without audio it uses `-vf <chain>`.
@@ -175,10 +189,12 @@ Behaviour (each line is a test in `test/camera-plan.test.ts`, 1280×720, fps 25,
 ### Task 6: Render the camera in `processVideoWithAudio`
 
 **Files:**
+
 - Modify: `src/video-handler.ts` (`processVideoWithAudio` options; `runVideoScenario` passes the camera track; `VideoResult` carries `recordingStartedAt` and `captureScale` from the session), `src/stages/audio-mix.ts`, `src/stages/recording.ts`, `src/pipeline/context.ts` (`cameraTrack?: CameraTrack`)
 - Test: `test/video-handler.test.ts`, `test/stages-recording.test.ts`, `test/camera-timing.browser.test.ts`
 
 **Interfaces:**
+
 - Consumes: `planCameraPath` (Task 3), `RunDemoResult.cameraEvents` (Task 4), `buildCameraSendcmd`/`buildCameraFilter`/`reencodeVideo` (Task 5), `BrowserSession.captureScale` (Task 1)
 - Produces: `export interface CameraTrack { events: readonly CameraEvent[]; recordingStartedAt: number; captureScale: 1 | 2; viewport: ViewportSize }`; `processVideoWithAudio(..., options: { timeline?; span?; camera?: CameraTrack })`.
 

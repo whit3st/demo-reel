@@ -66,7 +66,7 @@ The fix is a real camera: the page renders exactly as it would unzoomed and the
 
 ## Approaches
 
-1. **Post-production camera (chosen).** The runner records camera *intent* as
+1. **Post-production camera (chosen).** The runner records camera _intent_ as
    timestamped events; after recording, a pure planner turns them into a
    per-frame crop path and FFmpeg crops and scales the 2× recording to
    `video.resolution`. Page untouched; interactions run at native coordinates;
@@ -91,7 +91,7 @@ engine removed outright with no flag or deprecation.
   capture scale 2 (flag + window size + `viewport: null`, exact viewport
   enforced as in Constraints) and records at 2× `video.resolution`.
 - Otherwise recording is exactly as today (scale 1).
-- *(Builder's call)* Headed mode must work too: it is an existing, supported
+- _(Builder's call)_ Headed mode must work too: it is an existing, supported
   way to run. The first task of the plan is a headed spike of the
   `setDeviceMetricsOverride` route. If it fails, stop and report rather than
   silently recording headed runs at 1×.
@@ -133,13 +133,13 @@ frame, easing). Behaviour:
 - After `action`, hold `settleMs`, then ease out over `leadMs` (min 200 ms, as
   today) — unless the next engagement targets the same element (chain).
 - The crop window is always clamped inside the frame; zoom 1 means full frame.
-- *(Builder's call)* When the next engagement — on any target — begins before
+- _(Builder's call)_ When the next engagement — on any target — begins before
   the current hold-and-ease-out would finish, the camera pans straight to the
   new target at the higher of the two zoom levels instead of easing out and
   back in. This extends 0.14's "no bouncing between back-to-back actions" from
   same-target chains to every close pair. Ease-out happens only when the gap is
   long enough to finish it.
-- *(Builder's call)* Framing is in viewport coordinates, like a physical
+- _(Builder's call)_ Framing is in viewport coordinates, like a physical
   camera over a screen. The target rect is measured after Playwright's
   scroll-into-view, at engagement, and again at `action`; the planner eases
   between the two samples. No continuous per-frame element tracking: content
@@ -152,8 +152,8 @@ frame, easing). Behaviour:
   recorder's own start stamp is the origin, not the narration
   `VideoTimeMapping`: the CLI path (`runVideoScenario`) never computes that
   mapping, and the recording already tracks the wall clock to well under a
-  percent. *(Amended 2026-12-14 during planning.)*
-- *(Builder's call)* That clock is accurate enough. An integration test must
+  percent. _(Amended 2026-12-14 during planning.)_
+- _(Builder's call)_ That clock is accurate enough. An integration test must
   pin it: a visible marker painted at a logged time appears in the encoded
   video within one frame (40 ms at 25 fps) of the computed time. If that
   fails, stop and revisit the time source before building the render pass on
