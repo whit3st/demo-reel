@@ -230,6 +230,81 @@ describe("processVideoWithAudio camera rendering", () => {
     });
   });
 
+  describe("recording duration", () => {
+    it("probes the recording once on a trimmed silent camera run", async () => {
+      await silent({ camera: track(), timeline: TIMELINE, span: "scenes" });
+
+      expect(measureMediaDurationMsMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("probes the recording once on a narrated camera run", async () => {
+      await narrated({ camera: track(), timeline: TIMELINE, span: "scenes" });
+
+      expect(measureMediaDurationMsMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("warns and keeps the untrimmed, unzoomed recording when a silent probe fails", async () => {
+      measureMediaDurationMsMock.mockRejectedValue(new Error("ffprobe not found"));
+
+      const result = await silent({ camera: track(), timeline: TIMELINE, span: "scenes" });
+
+      expect(writeFileMock).not.toHaveBeenCalled();
+      expect(reencodeVideoMock.mock.calls).toEqual([
+        [
+          "/tmp/temp.webm",
+          "/out/demo.webm",
+          { videoFilter: buildCameraFilter({ captureScale: 2, viewport: VIEWPORT }) },
+        ],
+      ]);
+      expect(result.warnings).toEqual([
+        expect.stringMatching(/Could not measure recorded video duration.*not trimmed.*ffprobe/),
+        expect.stringMatching(/Could not measure recorded video duration.*zoom.*ffprobe/),
+      ]);
+    });
+
+    it("warns and merges without the zoom when a narrated probe fails", async () => {
+      measureMediaDurationMsMock.mockRejectedValue(new Error("ffprobe not found"));
+
+      const result = await narrated({ camera: track(), timeline: TIMELINE, span: "scenes" });
+
+      expect(writeFileMock).not.toHaveBeenCalled();
+      expect(mergeAudioVideoMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          videoFilter: buildCameraFilter({ captureScale: 2, viewport: VIEWPORT }),
+        }),
+      );
+      expect(result.warnings).toContainEqual(
+        expect.stringMatching(/Could not measure recorded video duration.*zoom.*ffprobe/),
+      );
+    });
+  });
+
+  describe("camera script cleanup", () => {
+    it("propagates the encode error unchanged when cleanup also fails", async () => {
+      const encodeError = new Error("ffmpeg died");
+      reencodeVideoMock.mockRejectedValue(encodeError);
+      unlinkMock.mockRejectedValue(new Error("EBUSY"));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+      await expect(silent({ camera: track() })).rejects.toBe(encodeError);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringMatching(/Could not remove camera script .*EBUSY/),
+      );
+      warn.mockRestore();
+    });
+
+    it("reports a failed cleanup after the encode without discarding the video", async () => {
+      unlinkMock.mockRejectedValue(new Error("EBUSY"));
+
+      const result = await silent({ camera: track() });
+
+      expect(result.finalPath).toBe("/out/demo.webm");
+      expect(result.warnings).toEqual([
+        expect.stringMatching(/Could not remove camera script .*EBUSY/),
+      ]);
+    });
+  });
+
   describe("a 4K run with the capture capped at 1x", () => {
     it("still renders the zoom and warns that it is upscaled", async () => {
       const camera = track({ captureScale: 1 });

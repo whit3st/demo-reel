@@ -11,7 +11,13 @@ import {
   type NarrationPlacement,
 } from "./audio-processor.js";
 import { narrationManifestSchema } from "./narration-manifest.js";
-import { measureMediaDurationMs, reencodeVideo, tempName, type VideoTrim } from "./ffmpeg/utils.js";
+import {
+  measureMediaDurationMs,
+  reencodeVideo,
+  tempName,
+  type ReencodeOptions,
+  type VideoTrim,
+} from "./ffmpeg/utils.js";
 import { buildCameraFilter, buildCameraSendcmd, type VideoFilter } from "./ffmpeg/camera-filter.js";
 import { planCameraPath } from "./runner/camera-plan.js";
 import type { CameraEvent } from "./runner/camera-events.js";
@@ -231,34 +237,62 @@ export interface CameraTrack {
 
 const CAMERA_FPS = 25;
 
+type RecordedDuration = { ms: number } | { error: unknown };
+
+type CameraEncodeOptions = Pick<ReencodeOptions, "videoFilter">;
+
+interface CameraRender {
+  videoFilter: VideoFilter;
+  scriptPath?: string;
+}
+
+interface CameraPlan {
+  render?: CameraRender;
+  warnings: string[];
+}
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+const durationProbe = (videoPath: string): (() => Promise<RecordedDuration>) => {
+  let probe: Promise<RecordedDuration> | undefined;
+  return () =>
+    (probe ??= measureMediaDurationMs(videoPath).then(
+      (ms) => ({ ms }),
+      (error: unknown) => ({ error }),
+    ));
+};
+
 const zooms = (camera: CameraTrack): boolean =>
   camera.events.some((event) => event.kind === "engage");
 
-const cameraWarnings = (camera: CameraTrack | undefined): string[] =>
-  camera !== undefined && camera.captureScale === 1 && zooms(camera)
-    ? [
-        "Camera zoom is upscaled: capture is capped at 3840x2160, so at this resolution zoomed shots look softer",
-      ]
-    : [];
+const UPSCALE_WARNING =
+  "Camera zoom is upscaled: capture is capped at 3840x2160, so at this resolution zoomed shots look softer";
 
-const rendersCamera = (camera: CameraTrack | undefined): camera is CameraTrack =>
-  camera !== undefined && (camera.captureScale > 1 || zooms(camera));
-
-type CameraEncodeOptions = { videoFilter?: VideoFilter };
-
-async function withCameraFilter<T>(
+async function planCameraRender(
   camera: CameraTrack | undefined,
-  tempVideoPath: string,
+  recordedDuration: () => Promise<RecordedDuration>,
   trimStartMs: number,
-  encode: (options: CameraEncodeOptions) => Promise<T>,
-): Promise<T> {
-  if (!rendersCamera(camera)) return encode({});
+): Promise<CameraPlan> {
+  if (camera === undefined) return { warnings: [] };
   const { captureScale, viewport } = camera;
-  if (!zooms(camera)) return encode({ videoFilter: buildCameraFilter({ captureScale, viewport }) });
+  const downscale: CameraRender | undefined =
+    captureScale > 1 ? { videoFilter: buildCameraFilter({ captureScale, viewport }) } : undefined;
+  if (!zooms(camera)) return { render: downscale, warnings: [] };
+
+  const recorded = await recordedDuration();
+  if ("error" in recorded) {
+    return {
+      render: downscale,
+      warnings: [
+        `Could not measure recorded video duration, camera zoom not rendered: ${errorMessage(recorded.error)}`,
+      ],
+    };
+  }
 
   const frames = planCameraPath(camera.events, {
     originMs: camera.recordingStartedAt,
-    durationMs: await measureMediaDurationMs(tempVideoPath),
+    durationMs: recorded.ms,
     fps: CAMERA_FPS,
     viewport,
   });
@@ -270,11 +304,59 @@ async function withCameraFilter<T>(
     buildCameraSendcmd(frames, { trimStartMs, captureScale, viewport }),
     "utf-8",
   );
+  return {
+    render: {
+      videoFilter: buildCameraFilter({ scriptPath, captureScale, viewport }),
+      scriptPath,
+    },
+    warnings: captureScale > 1 ? [] : [UPSCALE_WARNING],
+  };
+}
+
+const cleanupWarning = (scriptPath: string, error: unknown): string =>
+  `Could not remove camera script ${scriptPath}: ${errorMessage(error)}`;
+
+async function encodeWithCamera<T>(
+  render: CameraRender | undefined,
+  encode: (options: CameraEncodeOptions) => Promise<T>,
+): Promise<{ value: T; warnings: string[] }> {
+  const scriptPath = render?.scriptPath;
+  const options: CameraEncodeOptions = render ? { videoFilter: render.videoFilter } : {};
+  if (scriptPath === undefined) return { value: await encode(options), warnings: [] };
+
+  let value: T;
   try {
-    return await encode({ videoFilter: buildCameraFilter({ scriptPath, captureScale, viewport }) });
-  } finally {
-    await unlink(scriptPath);
+    value = await encode(options);
+  } catch (error) {
+    await unlink(scriptPath).catch((cleanupError: unknown) => {
+      console.warn(`Warning: ${cleanupWarning(scriptPath, cleanupError)}`);
+    });
+    throw error;
   }
+  try {
+    await unlink(scriptPath);
+    return { value, warnings: [] };
+  } catch (cleanupError) {
+    return { value, warnings: [cleanupWarning(scriptPath, cleanupError)] };
+  }
+}
+
+async function planSilentTrim(
+  recordedDuration: () => Promise<RecordedDuration>,
+  timeline: RecordingTimeline,
+): Promise<{ trim?: VideoTrim; warnings: string[] }> {
+  const recorded = await recordedDuration();
+  if ("error" in recorded) {
+    return {
+      warnings: [
+        `Could not measure recorded video duration, recording not trimmed: ${errorMessage(recorded.error)}`,
+      ],
+    };
+  }
+  const durationMs = recorded.ms - timeline.preRollMs - timeline.tailMs;
+  return durationMs > 0
+    ? { trim: { startMs: timeline.preRollMs, durationMs }, warnings: [] }
+    : { warnings: [] };
 }
 
 export async function processVideoWithAudio(
@@ -293,41 +375,35 @@ export async function processVideoWithAudio(
 }> {
   // Ensure output directory exists
   await mkdir(dirname(outputPath), { recursive: true });
-  const warnings = cameraWarnings(options.camera);
+  const warnings: string[] = [];
+  const recordedDuration = durationProbe(tempVideoPath);
 
   let videoTime: VideoTimeMapping = { originMs: 0, scale: 1 };
   // Explicit opt-in rather than a default here: the policy lives in the schema
   // (`video.span`, default "scenes"), and a caller that says nothing should get
   // the recording it handed over. Trimming also needs the scenes to have been
   // located inside the recording — `span` alone cannot say where to cut.
-  const trimming = options.span === "scenes" && options.timeline !== undefined;
+  const trimTimeline = options.span === "scenes" ? options.timeline : undefined;
+  const trimming = trimTimeline !== undefined;
 
   if (!audio || (!audio.narration && !audio.narrationManifest && !audio.background)) {
     // No audio to mix. mergeAudioVideo would return the input untouched here,
     // so a trim has to be its own pass or `span` would silently do nothing for
     // silent runs.
-    if (trimming) {
-      const recordedMs = await measureMediaDurationMs(tempVideoPath).catch(() => 0);
-      const { preRollMs, tailMs } = options.timeline!;
-      const durationMs = recordedMs - preRollMs - tailMs;
-      if (durationMs > 0) {
-        await withCameraFilter(options.camera, tempVideoPath, preRollMs, (camera) =>
-          reencodeVideo(tempVideoPath, outputPath, {
-            trim: { startMs: preRollMs, durationMs },
-            ...camera,
-          }),
-        );
-        return { finalPath: outputPath, narrationPlacements: [], warnings, videoTime };
-      }
-    }
-    if (rendersCamera(options.camera)) {
-      await withCameraFilter(options.camera, tempVideoPath, 0, (camera) =>
-        reencodeVideo(tempVideoPath, outputPath, camera),
-      );
+    const trimPlan = trimTimeline
+      ? await planSilentTrim(recordedDuration, trimTimeline)
+      : { warnings: [] };
+    const { trim } = trimPlan;
+    const camera = await planCameraRender(options.camera, recordedDuration, trim?.startMs ?? 0);
+    warnings.push(...trimPlan.warnings, ...camera.warnings);
+    if (!trim && !camera.render) {
+      await copyFile(tempVideoPath, outputPath);
       return { finalPath: outputPath, narrationPlacements: [], warnings, videoTime };
     }
-    const { copyFile } = await import("fs/promises");
-    await copyFile(tempVideoPath, outputPath);
+    const encoded = await encodeWithCamera(camera.render, (filter) =>
+      reencodeVideo(tempVideoPath, outputPath, { ...(trim ? { trim } : {}), ...filter }),
+    );
+    warnings.push(...encoded.warnings);
     return { finalPath: outputPath, narrationPlacements: [], warnings, videoTime };
   }
 
@@ -355,20 +431,12 @@ export async function processVideoWithAudio(
       // stretch and so drags early cues ahead of the picture. The arithmetic
       // itself lives in narration-placement.ts so it can be tested without I/O.
       const stepClockMs = sceneTimestamps.reduce((max, scene) => Math.max(max, scene.endMs), 0);
-      let recordedMs: number | undefined;
-      let measurementFailed = false;
-      let measurementError: unknown;
-      try {
-        recordedMs = await measureMediaDurationMs(tempVideoPath);
-      } catch (error) {
-        measurementFailed = true;
-        measurementError = error;
-      }
+      const recorded = await recordedDuration();
 
       const timePlan = planVideoTime({
-        recordedMs,
-        measurementFailed,
-        measurementError,
+        ...("error" in recorded
+          ? { measurementFailed: true, measurementError: recorded.error }
+          : { recordedMs: recorded.ms }),
         stepClockMs,
         timeline: options.timeline,
         trimming,
@@ -402,22 +470,22 @@ export async function processVideoWithAudio(
     warnings.push(...overlaps.warnings);
   }
 
-  const finalPath = await withCameraFilter(
-    options.camera,
-    tempVideoPath,
-    trim?.startMs ?? 0,
-    (camera) =>
-      mergeAudioVideo({
-        ...(trim ? { trim } : {}),
-        ...camera,
-        videoPath: tempVideoPath,
-        outputPath,
-        audio: {
-          ...resolvedAudio,
-          narrationPlacements: narrationPlacements.length > 0 ? narrationPlacements : undefined,
-        },
-      }),
+  const camera = await planCameraRender(options.camera, recordedDuration, trim?.startMs ?? 0);
+  warnings.push(...camera.warnings);
+  const encoded = await encodeWithCamera(camera.render, (filter) =>
+    mergeAudioVideo({
+      ...(trim ? { trim } : {}),
+      ...filter,
+      videoPath: tempVideoPath,
+      outputPath,
+      audio: {
+        ...resolvedAudio,
+        narrationPlacements: narrationPlacements.length > 0 ? narrationPlacements : undefined,
+      },
+    }),
   );
+  warnings.push(...encoded.warnings);
+  const finalPath = encoded.value;
 
   return { finalPath, narrationPlacements, warnings, videoTime };
 }

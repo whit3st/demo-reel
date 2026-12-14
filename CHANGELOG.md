@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `zoom` step whose target cannot be found now fails the step instead of being skipped silently.
 - **Breaking (API):** `runSteps` and `runStepSimple` no longer take the config parameter, `runDemo` returns `{ sceneTimestamps, cameraEvents }` instead of the timestamps array, and `trimVideo` is replaced by `reencodeVideo(input, output, { trim?, videoFilter? })`.
 
+### Fixed
+
+- A silent run whose recording duration cannot be measured now warns that it was not trimmed instead of skipping the trim silently; a camera run in the same situation warns and renders without the zoom.
+
 ## [0.16.0] - 2026-11-28
 
 ### Added
