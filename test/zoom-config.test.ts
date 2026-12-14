@@ -61,6 +61,23 @@ describe("zoom config schema", () => {
     });
   });
 
+  it("accepts percent at the 200 cap and rejects anything above it", () => {
+    const atCap = baseConfig();
+    atCap.video = { ...atCap.video, zoom: { percent: 200 } };
+    expect(demoReelConfigSchema.safeParse(atCap).success).toBe(true);
+
+    const overCap = baseConfig();
+    overCap.video = { ...overCap.video, zoom: { percent: 201 } };
+    const result = demoReelConfigSchema.safeParse(overCap);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["video", "zoom", "percent"],
+        message: expect.stringContaining("<=200"),
+      }),
+    );
+  });
+
   it("rejects out-of-range percent and unknown modes", () => {
     const badPercent = baseConfig();
     badPercent.video = { ...badPercent.video, zoom: { percent: 900 } };
@@ -80,14 +97,29 @@ describe("zoom config schema", () => {
       {
         narration: "feature",
         steps: [{ action: "wait", ms: 10 }],
-        zoom: { percent: 250, mode: "manual" },
+        zoom: { percent: 200, mode: "manual" },
       },
     ];
 
     const result = demoReelConfigSchema.parse(sceneInput);
 
     expect(result.scenes?.[0]?.zoom).toBeUndefined();
-    expect(result.scenes?.[1]?.zoom).toEqual({ percent: 250, mode: "manual" });
+    expect(result.scenes?.[1]?.zoom).toEqual({ percent: 200, mode: "manual" });
+  });
+
+  it("rejects a scene override percent above 200", () => {
+    const { steps: _omitted, ...sceneInput } = baseConfig() as Parameters<
+      typeof demoReelConfigSchema.parse
+    >[0];
+    sceneInput.scenes = [
+      {
+        narration: "feature",
+        steps: [{ action: "wait", ms: 10 }],
+        zoom: { percent: 250 },
+      },
+    ];
+
+    expect(demoReelConfigSchema.safeParse(sceneInput).success).toBe(false);
   });
 });
 
@@ -132,20 +164,36 @@ describe("zoom step schema", () => {
   it("accepts percent with target selector and delays", () => {
     const result = parseStep({
       action: "zoom",
-      percent: 220,
+      percent: 200,
       target: { strategy: "testId", value: "checkout-btn" },
       delayAfterMs: 400,
     });
 
     expect(result.steps[0]).toMatchObject({
       action: "zoom",
-      percent: 220,
+      percent: 200,
       target: { strategy: "testId", value: "checkout-btn" },
       delayAfterMs: 400,
     });
   });
 
-  it("rejects absurd percentages", () => {
+  it("accepts percent at the 25 floor and the 200 cap", () => {
+    expect(parseStep({ action: "zoom", percent: 25 }).steps[0]).toMatchObject({ percent: 25 });
+    expect(parseStep({ action: "zoom", percent: 200 }).steps[0]).toMatchObject({ percent: 200 });
+  });
+
+  it("rejects percentages outside 25-200 and names the 200 bound", () => {
+    const tooBig = demoReelConfigSchema.safeParse({
+      ...baseConfig(),
+      steps: [{ action: "zoom", percent: 201 }],
+    });
+    expect(tooBig.success).toBe(false);
+    expect(tooBig.error?.issues).toContainEqual(
+      expect.objectContaining({
+        path: ["steps", 0, "percent"],
+        message: expect.stringContaining("<=200"),
+      }),
+    );
     expect(() => parseStep({ action: "zoom", percent: 500 })).toThrow();
     expect(() => parseStep({ action: "zoom", percent: 5 })).toThrow();
   });

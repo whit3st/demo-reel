@@ -94,10 +94,10 @@ export const zoomStepSchema = stepDelaySchema.extend({
   percent: z
     .number()
     .min(25)
-    .max(400)
+    .max(200)
     .optional()
     .describe(
-      "Zoom level to ease to as a percentage; omitting it uses video.zoom.percent. " +
+      "Zoom level to ease to as a percentage, 25-200; omitting it uses video.zoom.percent. " +
         "100 or direction 'out' returns the frame to full view",
     ),
   target: selectorSchema

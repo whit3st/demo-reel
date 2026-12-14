@@ -24,9 +24,9 @@ export const zoomConfigSchema = z.object({
   percent: z
     .number()
     .min(100)
-    .max(400)
+    .max(200)
     .default(150)
-    .describe("Zoom level when engaged; 100 leaves the frame unzoomed"),
+    .describe("Zoom level when engaged, 100-200; 100 leaves the frame unzoomed"),
   deadZone: z
     .number()
     .min(0)
@@ -74,7 +74,7 @@ export type ZoomOverride = Partial<ZoomSettings>;
  */
 export const zoomOverrideSchema = z.object({
   mode: zoomModeSchema.optional(),
-  percent: z.number().min(100).max(400).optional(),
+  percent: z.number().min(100).max(200).optional(),
   deadZone: z.number().min(0).max(1).optional(),
   leadMs: z.number().int().min(0).optional(),
   settleMs: z.number().int().min(0).optional(),
