@@ -99,13 +99,13 @@ Resolves relative audio paths against the config file directory.
 export function buildFfmpegArgs(
   videoPath: string,
   outputPath: string,
-  audio: AudioConfig,
+  audio: MixAudioConfig,
   trim?: VideoTrim,
   videoFilter?: VideoFilter,
 ): string[];
 ```
 
-Pure function — builds the FFmpeg argument array without executing. Useful for testing and debugging.
+Pure function — builds the FFmpeg argument array without executing. Useful for testing and debugging. `MixAudioConfig` is `AudioConfig` plus optional `narrationPlacements`.
 
 ### Camera Filter
 
