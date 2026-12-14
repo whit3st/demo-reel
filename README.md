@@ -421,7 +421,8 @@ The `zoom` step is author-directed camera work and runs under any mode:
 
 Scenes can override camera settings for their span (`scenes[i].zoom`), merged
 over `video.zoom`; step parameters win over both. `percent` accepts 100–200 in
-all three places (the `zoom` step also accepts 25–100, which means zoom out).
+all three places (the `zoom` step also accepts 25–100, which means zoom out
+when the step has no `target`; with a `target` it is clamped to 100%).
 A `zoom` step whose target cannot be found fails the step. Camera motion adds
 no wall-clock time to steps, and narration placement is unaffected.
 
