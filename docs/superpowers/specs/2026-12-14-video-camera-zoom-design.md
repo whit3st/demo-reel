@@ -147,14 +147,17 @@ frame, easing). Behaviour:
 
 ### Render
 
-- Camera frames map to video time through the same `VideoTimeMapping` as scene
-  timestamps; `planVideoTime` must run for silent runs too.
-- *(Builder's call)* That linear mapping is accurate enough: Playwright places
-  frames by screencast timestamp and the recorded duration already tracks the
-  wall clock to well under a percent. An integration test must pin it: a
-  visible marker painted at a logged time appears in the encoded video within
-  one frame (40 ms at 25 fps) of the mapped time. If that fails, stop and
-  revisit the time source before building the render pass on it.
+- Camera events are stamped with absolute wall-clock time (`Date.now()`) and
+  placed in the video as `atMs − recordingStartedAt − trimStartMs`. The
+  recorder's own start stamp is the origin, not the narration
+  `VideoTimeMapping`: the CLI path (`runVideoScenario`) never computes that
+  mapping, and the recording already tracks the wall clock to well under a
+  percent. *(Amended 2026-12-14 during planning.)*
+- *(Builder's call)* That clock is accurate enough. An integration test must
+  pin it: a visible marker painted at a logged time appears in the encoded
+  video within one frame (40 ms at 25 fps) of the computed time. If that
+  fails, stop and revisit the time source before building the render pass on
+  it.
 - The crop/scale filter rides in the existing final FFmpeg invocation
   (`mergeAudioVideo` / `trimVideo`); when neither runs today (no audio, no
   trim) a camera run still gets one encode. Always downscale to
