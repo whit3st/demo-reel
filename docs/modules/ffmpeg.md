@@ -120,7 +120,8 @@ export const buildCameraFilter = (options: CameraFilterOptions): VideoFilter;
 ```
 
 `buildCameraSendcmd()` emits a `sendcmd` script with one line per planned
-frame that sets the `scale@cam` size and `crop@cam` origin. `buildCameraFilter()`
+frame whose framing changed (the first frame always gets a line), setting the
+`scale@cam` size and `crop@cam` origin; a held camera costs no commands. `buildCameraFilter()`
 returns the chain `sendcmd → scale@cam → crop@cam → scale=W:H:flags=lanczos`,
 where `W:H` is the output viewport; with no script path (camera capture but no
 zoom) it is only the Lanczos downscale from the scaled capture. The filter runs

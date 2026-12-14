@@ -24,9 +24,8 @@ const even = (value: number): number => 2 * Math.round(Math.round(value) / 2);
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
-const framingLine = (
+const framingCommands = (
   frame: CameraFrame,
-  timeMs: number,
   { captureScale, viewport }: SendcmdOptions,
 ): string => {
   const window = captureSize(viewport, captureScale);
@@ -44,17 +43,26 @@ const framingLine = (
     0,
     scaledH - window.height,
   );
-  const seconds = (timeMs / 1000).toFixed(3);
-  return `${seconds} [enter] scale@cam w ${scaledW}, [enter] scale@cam h ${scaledH}, [enter] crop@cam x ${x}, [enter] crop@cam y ${y};`;
+  return `[enter] scale@cam w ${scaledW}, [enter] scale@cam h ${scaledH}, [enter] crop@cam x ${x}, [enter] crop@cam y ${y};`;
 };
+
+type TimedCommands = { timeMs: number; commands: string };
 
 export const buildCameraSendcmd = (frames: CameraFrame[], options: SendcmdOptions): string => {
   const { trimStartMs } = options;
   const kept = frames.filter((frame) => frame.timeMs >= trimStartMs);
   const beforeCut = frames.filter((frame) => frame.timeMs < trimStartMs).at(-1);
   const cutCovered = kept[0]?.timeMs === trimStartMs;
-  const lines = kept.map((frame) => framingLine(frame, frame.timeMs - trimStartMs, options));
-  if (beforeCut && !cutCovered) lines.unshift(framingLine(beforeCut, 0, options));
+  const timed: TimedCommands[] = kept.map((frame) => ({
+    timeMs: frame.timeMs - trimStartMs,
+    commands: framingCommands(frame, options),
+  }));
+  if (beforeCut && !cutCovered) {
+    timed.unshift({ timeMs: 0, commands: framingCommands(beforeCut, options) });
+  }
+  const lines = timed
+    .filter((entry, index) => index === 0 || entry.commands !== timed[index - 1].commands)
+    .map(({ timeMs, commands }) => `${(timeMs / 1000).toFixed(3)} ${commands}`);
   return `${lines.join("\n")}\n`;
 };
 

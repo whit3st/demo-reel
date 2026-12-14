@@ -24,17 +24,52 @@ const sendcmd2K = (frames: CameraFrame[]) =>
 const lines = (script: string) => script.trim().split("\n");
 
 describe("buildCameraSendcmd", () => {
-  it("emits one line per frame, timed in seconds to three decimals", () => {
+  it("emits one line per changed frame, timed in seconds to three decimals", () => {
     const script = sendcmd([
       frame(0, 1, 640, 360),
-      frame(40, 1, 640, 360),
+      frame(40, 2, 640, 360),
       frame(1000, 1, 640, 360),
     ]);
 
     expect(lines(script)).toEqual([
       line("0.000", 2560, 1440, 0, 0),
-      line("0.040", 2560, 1440, 0, 0),
+      line("0.040", 5120, 2880, 1280, 720),
       line("1.000", 2560, 1440, 0, 0),
+    ]);
+  });
+
+  it("omits frames identical to the last emitted line and keeps the next change on time", () => {
+    const script = sendcmd([
+      frame(0, 1, 640, 360),
+      frame(40, 1, 640, 360),
+      frame(80, 1, 640, 360),
+      frame(120, 2, 640, 360),
+      frame(160, 2, 640, 360),
+      frame(200, 1, 640, 360),
+    ]);
+
+    expect(lines(script)).toEqual([
+      line("0.000", 2560, 1440, 0, 0),
+      line("0.120", 5120, 2880, 1280, 720),
+      line("0.200", 2560, 1440, 0, 0),
+    ]);
+  });
+
+  it("always emits the first line, even for a still camera", () => {
+    expect(lines(sendcmd([frame(0, 1, 640, 360), frame(40, 1, 640, 360)]))).toEqual([
+      line("0.000", 2560, 1440, 0, 0),
+    ]);
+  });
+
+  it("omits kept frames that repeat the framing re-emitted at the cut", () => {
+    const script = sendcmd(
+      [frame(0, 2, 640, 360), frame(120, 2, 640, 360), frame(160, 1, 640, 360)],
+      100,
+    );
+
+    expect(lines(script)).toEqual([
+      line("0.000", 5120, 2880, 1280, 720),
+      line("0.060", 2560, 1440, 0, 0),
     ]);
   });
 
