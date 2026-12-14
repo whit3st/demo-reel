@@ -559,7 +559,7 @@ export async function runVideoScenario(
         console.log("Running scenes...\n");
       }
 
-      const sceneTimestamps = await runDemo(browser.page, dryConfig);
+      const { sceneTimestamps } = await runDemo(browser.page, dryConfig);
 
       if (sceneTimestamps.length > 0) {
         console.log("Scene results:");
@@ -674,7 +674,7 @@ export async function runVideoScenario(
     }
 
     await mkdir(join(process.cwd(), ".demo-reel-temp"), { recursive: true });
-    const sceneTimestamps = await runDemo(recording.page, config, {
+    const demo = await runDemo(recording.page, config, {
       captureCover: async () => {
         if (coverCaptured) throw new Error("Only one cover action is allowed per config");
         coverCaptured = true;
@@ -686,6 +686,7 @@ export async function runVideoScenario(
         });
       },
     });
+    const { sceneTimestamps } = demo;
 
     if (verbose) {
       console.log("Stopping recording...");

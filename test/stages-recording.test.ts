@@ -36,7 +36,10 @@ function makeCtx(dryRun: boolean) {
 describe("RecordingStage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    runDemo.mockResolvedValue([{ sceneIndex: 0, narration: "hi", startMs: 0, endMs: 1000 }]);
+    runDemo.mockResolvedValue({
+      sceneTimestamps: [{ sceneIndex: 0, narration: "hi", startMs: 0, endMs: 1000 }],
+      cameraEvents: [],
+    });
   });
 
   it("dry run: drives a non-recording browser, runs scenes, saves no session, produces no video", async () => {
@@ -66,6 +69,16 @@ describe("RecordingStage", () => {
     // release(session, saveSessionFn) — the second arg is the save callback.
     expect(typeof release.mock.calls[0][1]).toBe("function");
     expect(ctx.tempVideoPath).toBe("/tmp/video.webm");
+  });
+
+  it("stores the camera log from the demo run on the context", async () => {
+    const cameraEvents = [{ kind: "release", atMs: 10 }];
+    runDemo.mockResolvedValue({ sceneTimestamps: [], cameraEvents });
+    const { ctx } = makeCtx(false);
+
+    await new RecordingStage().run(ctx);
+
+    expect(ctx.cameraEvents).toBe(cameraEvents);
   });
 
   // generate() passes the working directory as configPath; the session must be

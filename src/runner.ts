@@ -15,6 +15,7 @@ export {
   formatStepForLog,
   runSteps,
   runDemo,
+  type RunDemoResult,
   runScenarioForTest,
   type RunScenarioForTestOptions,
 } from "./runner/index.js";

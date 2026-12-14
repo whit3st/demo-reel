@@ -27,7 +27,10 @@ describe("RecordingStage recording timeline", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
-    runDemo.mockResolvedValue([{ sceneIndex: 0, narration: "hi", startMs: 0, endMs: 1000 }]);
+    runDemo.mockResolvedValue({
+      sceneTimestamps: [{ sceneIndex: 0, narration: "hi", startMs: 0, endMs: 1000 }],
+      cameraEvents: [],
+    });
   });
 
   afterEach(() => {
@@ -64,7 +67,10 @@ describe("RecordingStage recording timeline", () => {
     const { ctx } = makeCtx();
     runDemo.mockImplementation(async () => {
       vi.setSystemTime(1_005_000); // scenes ran for 1s
-      return [{ sceneIndex: 0, narration: "hi", startMs: 0, endMs: 1000 }];
+      return {
+        sceneTimestamps: [{ sceneIndex: 0, narration: "hi", startMs: 0, endMs: 1000 }],
+        cameraEvents: [],
+      };
     });
 
     await new RecordingStage().run(ctx);

@@ -644,10 +644,13 @@ describe("runVideoScenario", () => {
     browserMock.newContext.mockResolvedValue(contextMock);
     contextMock.newPage.mockResolvedValue(pageMock);
     launchMock.mockResolvedValue(browserMock);
-    (runDemoMock as any).mockResolvedValue([
-      { sceneIndex: 0, narration: "Intro scene", startMs: 0, endMs: 500, isIntro: true },
-      { sceneIndex: 1, narration: "Main scene", startMs: 500, endMs: 1000, isIntro: false },
-    ]);
+    (runDemoMock as any).mockResolvedValue({
+      sceneTimestamps: [
+        { sceneIndex: 0, narration: "Intro scene", startMs: 0, endMs: 500, isIntro: true },
+        { sceneIndex: 1, narration: "Main scene", startMs: 500, endMs: 1000, isIntro: false },
+      ],
+      cameraEvents: [],
+    });
     pageMock.close.mockResolvedValue(undefined);
     contextMock.close.mockResolvedValue(undefined);
     browserMock.close.mockResolvedValue(undefined);
@@ -676,7 +679,7 @@ describe("runVideoScenario", () => {
     browserMock.newContext.mockResolvedValue(contextMock);
     contextMock.newPage.mockResolvedValue(pageMock);
     launchMock.mockResolvedValue(browserMock);
-    (runDemoMock as any).mockResolvedValue([]);
+    (runDemoMock as any).mockResolvedValue({ sceneTimestamps: [], cameraEvents: [] });
     videoMock.path.mockResolvedValue("/tmp/video.webm");
     pageMock.video.mockReturnValue(videoMock);
     pageMock.close.mockResolvedValue(undefined);

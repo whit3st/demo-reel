@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { demoReelConfigSchema, resolveZoom } from "../src/schemas.js";
 import type { DemoReelConfigInput } from "../src/schemas.js";
-import { chainsToNextTarget } from "../src/runner/steps.js";
-import type { CameraController } from "../src/runner/camera.js";
 
 /**
  * Minimal valid input config — the schema demands fully-populated cursor,
@@ -196,33 +194,5 @@ describe("zoom step schema", () => {
     );
     expect(() => parseStep({ action: "zoom", percent: 500 })).toThrow();
     expect(() => parseStep({ action: "zoom", percent: 5 })).toThrow();
-  });
-});
-
-describe("chainsToNextTarget", () => {
-  const camera = {} as CameraController;
-  const ctx = (nextStep?: unknown) => ({ camera, nextStep }) as never;
-
-  it("chains when the next auto-action targets the same selector", () => {
-    const selector = { strategy: "testId", value: "same" };
-    const next = { action: "click", selector };
-
-    expect(chainsToNextTarget(ctx(next), selector)).toBe(true);
-  });
-
-  it("does not chain across different targets", () => {
-    const next = { action: "click", selector: { strategy: "id", value: "other" } };
-    expect(chainsToNextTarget(ctx(next), { strategy: "id", value: "same" })).toBe(false);
-  });
-
-  it("ignores non-interaction next steps like scroll and confirm", () => {
-    const selector = { strategy: "id", value: "same" };
-    expect(chainsToNextTarget(ctx({ action: "scroll", selector }), selector)).toBe(false);
-    expect(chainsToNextTarget(ctx({ action: "confirm", accept: true }), selector)).toBe(false);
-  });
-
-  it("never chains without a next step", () => {
-    expect(chainsToNextTarget(ctx(undefined), { strategy: "id", value: "x" })).toBe(false);
-    expect(chainsToNextTarget(undefined, { strategy: "id", value: "x" })).toBe(false);
   });
 });

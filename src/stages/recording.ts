@@ -57,9 +57,12 @@ export class RecordingStage implements Stage {
             });
             ctx.tempCoverPath = coverPath;
           };
-      const sceneTimestamps = await runDemo(session.page, ctx.config, { captureCover });
+      const { sceneTimestamps, cameraEvents } = await runDemo(session.page, ctx.config, {
+        captureCover,
+      });
       const demoEndedAt = Date.now();
       ctx.sceneTimestamps = sceneTimestamps;
+      ctx.cameraEvents = cameraEvents;
 
       if (ctx.dryRun) {
         reportDryRun(sceneTimestamps, startTime);

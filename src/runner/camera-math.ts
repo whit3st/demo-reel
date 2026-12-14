@@ -52,12 +52,4 @@ export const easeInOutCubicAt = (t: number) => {
 
 export const zoomForPercent = (percent: number) => Math.max(1, percent / 100);
 
-/**
- * Per-frame pan budget while following the pointer. Tuned against the
- * runner's ~8-25ms pointer cadence: large enough to keep up across the
- * viewport within a gesture, small enough that the glide reads as camera
- * work rather than a jump cut.
- */
-export const MAX_PAN_PX_PER_FRAME = 72;
-
 export const MAX_PAN_PX_PER_SECOND = 1800;
