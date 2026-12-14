@@ -47,7 +47,7 @@ const tracedPage = () => {
 
 const runOne = async (stepInput: unknown, zoom: ZoomOverride = {}) => {
   const config = configWith([stepInput], zoom);
-  const { calls, page } = tracedPage();
+  const { calls, page, locator } = tracedPage();
   const camera = new CameraRecorder(config.video.zoom, () => calls.length);
   const state: MouseState = {
     initialized: false,
@@ -65,7 +65,7 @@ const runOne = async (stepInput: unknown, zoom: ZoomOverride = {}) => {
     undefined,
     { camera },
   );
-  return { events: camera.events, calls, page };
+  return { events: camera.events, calls, page, locator };
 };
 
 const kinds = (events: readonly CameraEvent[], keep: CameraEvent["kind"][]) =>
@@ -136,6 +136,23 @@ describe("auto camera around interaction steps", () => {
     const { events } = await runOne({ action: "click", selector }, { mode: "manual" });
 
     expect(find(events, "engage")).toEqual([]);
+  });
+
+  it.each([
+    { step: { action: "click", selector }, measures: 1 },
+    { step: { action: "type", selector, text: "hi" }, measures: 1 },
+    {
+      step: { action: "drag", source: selector, target: { strategy: "id", value: "other" } },
+      measures: 2,
+    },
+  ])("measures and logs nothing for a $step.action under mode off", async ({ step, measures }) => {
+    const framed = await runOne(step);
+    const off = await runOne(step, { mode: "off" });
+
+    expect(kinds(off.events, ["engage", "action", "pointer"])).toEqual([]);
+    expect(off.locator.boundingBox.mock.calls.length).toBe(
+      framed.locator.boundingBox.mock.calls.length - measures,
+    );
   });
 
   it("still runs the step plainly without a camera context", async () => {

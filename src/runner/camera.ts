@@ -22,6 +22,10 @@ export class CameraRecorder {
     return this.current.mode === "auto";
   }
 
+  get framing(): boolean {
+    return this.current.mode !== "off" || this.stepShotActive;
+  }
+
   get settings(): ZoomSettings {
     return this.current;
   }
@@ -36,7 +40,7 @@ export class CameraRecorder {
   }
 
   pointer(point: Point): void {
-    if (this.current.mode === "off" && !this.stepShotActive) return;
+    if (!this.framing) return;
     this.log.push({ kind: "pointer", atMs: this.now(), point });
   }
 
@@ -47,6 +51,7 @@ export class CameraRecorder {
   }
 
   action(rect: Rect | null): void {
+    if (!this.framing) return;
     this.log.push({ kind: "action", atMs: this.now(), rect });
   }
 

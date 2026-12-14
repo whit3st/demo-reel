@@ -123,8 +123,26 @@ describe("CameraRecorder", () => {
     expect(camera.events.some((event) => event.kind === "release")).toBe(false);
   });
 
+  it("reports framing only while the mode is on or a step shot is active", () => {
+    expect(recorderAt({ mode: "auto" }).camera.framing).toBe(true);
+    expect(recorderAt({ mode: "manual" }).camera.framing).toBe(true);
+    const { camera } = recorderAt();
+    expect(camera.framing).toBe(false);
+    camera.engage(rect, "step");
+    expect(camera.framing).toBe(true);
+    camera.release();
+    expect(camera.framing).toBe(false);
+  });
+
+  it("drops actions while nothing can be framed", () => {
+    const { camera } = recorderAt();
+    camera.action(rect);
+
+    expect(camera.events.some((event) => event.kind === "action")).toBe(false);
+  });
+
   it("logs action and release with the clock", () => {
-    const { camera, clock } = recorderAt();
+    const { camera, clock } = recorderAt({ mode: "auto" });
     clock.now = 10;
     camera.action(rect);
     clock.now = 20;

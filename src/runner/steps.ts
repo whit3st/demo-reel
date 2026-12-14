@@ -35,7 +35,7 @@ const frameTarget = async (
   camera: CameraRecorder | undefined,
   target: Locator,
 ): Promise<Rect | null> => {
-  if (!camera) return null;
+  if (!camera?.framing) return null;
   const rect = await measureRect(target);
   if (camera.auto) camera.engage(rect, "auto");
   return rect;
@@ -372,7 +372,7 @@ export const runStep = async (
       );
     }, sourceElement);
 
-    const dropRect = camera ? await measureRect(target) : null;
+    const dropRect = camera?.framing ? await measureRect(target) : null;
     const targetPoint = await getLocatorCenter(target);
     await moveMouseBezier(page, state, targetPoint.x, targetPoint.y, config.motion, rng);
     await page.waitForTimeout(config.motion.clickDelayMs);
