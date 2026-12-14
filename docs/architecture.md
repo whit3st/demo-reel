@@ -103,15 +103,20 @@ src/
 ├── browser/               # Browser lifecycle management (NEW)
 │   ├── pool.ts            # BrowserPool — manages browser lifecycle
 │   ├── launcher.ts        # Launch/stop recording
+│   ├── capture-scale.ts   # captureScaleFor(): 2x capture when the camera is used
 │   └── types.ts           # BrowserSession
 │
 ├── ffmpeg/                # Single FFmpeg wrapper (NEW)
-│   └── utils.ts           # Merge audio-processor + script/tts.ts wrappers
+│   ├── utils.ts           # Merge audio-processor + script/tts.ts wrappers, reencodeVideo()
+│   └── camera-filter.ts   # buildCameraSendcmd/buildCameraFilter: crop chain for the final encode
 │
 ├── runner/                # Step execution (extracted from runner.ts)
 │   ├── index.ts           # runDemo(), runSteps(), runScenarioForTest()
 │   ├── cursor.ts          # Cursor overlay DOM injection
-│   ├── camera.ts          # Virtual camera: zoom/pan engagement during recording
+│   ├── camera.ts          # CameraRecorder: logs camera intent during the run
+│   ├── camera-events.ts   # CameraEvent / CameraFrame types
+│   ├── camera-shots.ts    # Events to zoom/centre timeline
+│   ├── camera-plan.ts     # planCameraPath(): pure per-frame camera path
 │   ├── camera-math.ts     # Pure camera motion math (easing, pan caps)
 │   ├── motion.ts          # Bezier mouse movement
 │   ├── typing.ts          # Human-like typing

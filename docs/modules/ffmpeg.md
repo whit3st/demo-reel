@@ -17,6 +17,10 @@ Single, shared FFmpeg wrapper for all audio/video processing. Replaces two dupli
 
 Single file consolidating all FFmpeg functionality.
 
+### `camera-filter.ts`
+
+Builds the video-camera crop filter from planned `CameraFrame`s (see `docs/modules/runner.md`).
+
 ## API
 
 ### Binary Resolution
@@ -56,12 +60,14 @@ interface MergeOptions {
   videoPath: string;
   outputPath: string;
   audio?: AudioConfig & { narrationPlacements?: NarrationPlacement[] };
+  trim?: VideoTrim;
+  videoFilter?: VideoFilter;
 }
 ```
 
 **What it does:**
 
-1. If no audio → copy video file (no re-encode)
+1. If no audio and no `videoFilter` → return the input path (no re-encode)
 2. If `narrationPlacements` → use adelay + amix filters for per-scene placement
 3. If single narration file → simple adelay filter
 4. If background music → volume filter + amix
@@ -100,7 +106,27 @@ export function buildFfmpegArgs(
 
 Pure function — builds the FFmpeg argument array without executing. Useful for testing and debugging.
 
-### Trimming
+### Camera Filter
+
+```ts
+export interface VideoFilter {
+  chain: string;
+  scriptPath?: string;
+}
+
+export const buildCameraSendcmd = (frames: CameraFrame[], options: SendcmdOptions): string;
+export const buildCameraFilter = (options: CameraFilterOptions): VideoFilter;
+```
+
+`buildCameraSendcmd()` emits a `sendcmd` script with one line per planned
+frame that sets the `scale@cam` size and `crop@cam` origin. `buildCameraFilter()`
+returns the chain `sendcmd → scale@cam → crop@cam → scale=W:H:flags=lanczos`,
+where `W:H` is the output viewport; with no script path (camera capture but no
+zoom) it is only the Lanczos downscale from the 2× capture. The filter runs
+inside the single final encode, never as an extra pass. Encoding with the
+camera is roughly 6× slower (5.3 s vs 0.8 s for 10 s of 1440p capture).
+
+### Trimming and Re-encoding
 
 ```ts
 export interface VideoTrim {
@@ -108,19 +134,25 @@ export interface VideoTrim {
   durationMs: number;
 }
 
-export async function trimVideo(
+export interface ReencodeOptions {
+  trim?: VideoTrim;
+  videoFilter?: VideoFilter;
+}
+
+export async function reencodeVideo(
   inputPath: string,
   outputPath: string,
-  startMs: number,
-  durationMs: number,
+  options: ReencodeOptions,
 ): Promise<void>;
 ```
 
 `video.span: "scenes"` cuts the recording down to the scenes. When there is
-audio the cut rides along with the mix — `-ss` before the input so the decoder
-seeks, `-t` after it to bound the result — because that pass already re-encodes.
-`trimVideo()` exists for runs with no audio, where `mergeAudioVideo()` returns
-the input untouched and the cut would otherwise never happen.
+audio the cut and the `videoFilter` ride along with the mix — `-ss` before the
+input so the decoder seeks, `-t` after it to bound the result — because that
+pass already re-encodes. `reencodeVideo()` exists for runs with no audio,
+where `mergeAudioVideo()` would otherwise return the input untouched and the
+cut or camera would never be applied. `buildReencodeArgs()` builds its
+arguments (VP9 for `.webm`, H.264 otherwise).
 
 Trimming always re-encodes. Playwright's webm carries very few keyframes — a
 6.9s capture measured two, at 0.0s and 5.12s — so a stream copy would snap the

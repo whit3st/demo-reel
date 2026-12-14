@@ -13,8 +13,11 @@ Step execution engine for demo-reel. Handles cursor overlay rendering, human-lik
 | File                | Lines | Concern                                                                                             |
 | ------------------- | ----- | --------------------------------------------------------------------------------------------------- |
 | `index.ts`          | ~80   | Top-level entry: `runDemo()`, `runSteps()`, `runScenarioForTest()`                                  |
-| `camera.ts`         | ~330  | Virtual camera: injected zoom/follow script, `CameraController`, `ensureCameraOverlay()`            |
-| `camera-math.ts`    | ~90   | Pure camera arithmetic: `deadZoneOverflow()`, `capPan()`, easing, zoom conversion                   |
+| `camera.ts`         | ~60   | `CameraRecorder`: logs camera intent during the run, `measureRect()`                                |
+| `camera-events.ts`  | ~15   | `CameraEvent` union, `CameraFrame`, `Rect`                                                          |
+| `camera-shots.ts`   | ~150  | `buildCameraTimeline()`: turns events into zoom/centre/dead-zone tweens                             |
+| `camera-plan.ts`    | ~130  | Pure `planCameraPath()`: events to per-frame `{ zoom, centre }`                                     |
+| `camera-math.ts`    | ~55   | Pure camera arithmetic: `deadZoneOverflow()`, `capPan()`, easing, `zoomForPercent()`                |
 | `cursor.ts`         | ~120  | Cursor overlay DOM injection, `installCursorOverlay()`, `ensureCursorOverlay()`                     |
 | `motion.ts`         | ~180  | Bezier mouse movement, `moveMouseBezier()`, `humanClick()`, `humanScroll()`, `humanMoveToLocator()` |
 | `typing.ts`         | ~40   | Human-like typing, `humanType()`, `getTypingDelay()`                                                |
@@ -30,15 +33,19 @@ Step execution engine for demo-reel. Handles cursor overlay rendering, human-lik
 ### `runDemo()` — Production Entry
 
 ```ts
-export const runDemo = async (page: Page, config: DemoReelConfig): Promise<SceneTimestamp[]>
+export const runDemo = async (
+  page: Page,
+  config: DemoReelConfig,
+  options?: RunDemoOptions
+): Promise<{ sceneTimestamps: SceneTimestamp[]; cameraEvents: readonly CameraEvent[] }>
 ```
 
 Full production execution:
 
 1. Install cursor overlay
-2. Install the camera when `video.zoom.mode` is not `"off"`, and feed it every synthetic pointer position
-3. For each step: track scene boundaries (applying scene-level zoom overrides), run step with cursor animation, handle `confirm` pairs
-4. Return scene timestamps for audio placement + subtitles
+2. Create a `CameraRecorder` and feed it every synthetic pointer position (the page is never modified)
+3. For each step: track scene boundaries (logging scene-level zoom overrides), run step with cursor animation, handle `confirm` pairs
+4. Return scene timestamps for audio placement + subtitles, plus the camera event log
 
 ### `runSteps()` — Setup/Cleanup Entry
 
@@ -91,31 +98,21 @@ Fast execution for test runners (Vitest, Playwright Test):
 
 **Persistence:** If `cursor.persistPosition: true`, cursor position is stored in `localStorage` and restored across navigations.
 
-### `camera.ts` — Virtual Camera (Zoom & Mouse-Follow)
+### Camera — `CameraRecorder` → `planCameraPath` → `buildCameraFilter`
 
-An in-page camera that zooms the recording and follows the pointer, driven by
-`video.zoom`. Half the engine is pure Node-side arithmetic (`camera-math.ts`),
-embedded into the page by source so tests and runtime share one implementation;
-the page half executes decisions against live browser measurements rather than
-assumed CSS-zoom semantics (those are pinned by `test/camera.browser.test.ts`).
+Zoom is a camera applied to the video in post-production; the page is never
+touched. The work is split into three stages:
 
-**Mechanism:** CSS `zoom` on the document root (browser-zoom semantics: layout
-reflows, text stays crisp, Playwright clicks land natively). Panning is real
-scrolling; scroll units stay visual pixels under zoom, which the engage tween
-exploits to keep the anchored element centred frame-by-frame via its live rect.
-Disengage tweens back to 100% with the view centre pinned analytically, then
-restores the exact pre-engagement scroll.
+1. **Record** (`camera.ts`, `camera-events.ts`) — during `runDemo`, `CameraRecorder` appends timestamped `CameraEvent`s (`settings`, `pointer`, `engage`, `action`, `release`) with element rects measured by `measureRect()`. Timestamps are relative to the recording start. `zoom` steps log an `engage` (or a `release` for zoom out); a target that cannot be found fails the step. In `auto` mode each interaction target logs an `engage` too.
+2. **Plan** (`camera-plan.ts`, `camera-shots.ts`, `camera-math.ts`) — `planCameraPath(events, { originMs, durationMs, fps, viewport })` is pure and returns one `CameraFrame { timeMs, zoom, centre }` per frame (25 fps in production). It eases zoom and centre between shots, pans toward the pointer outside the dead zone with a capped pan speed, and clamps the crop inside the viewport.
+3. **Render** (`src/ffmpeg/camera-filter.ts`) — `buildCameraSendcmd` / `buildCameraFilter` turn the frames into an FFmpeg filter, applied in the single final encode. See `docs/modules/ffmpeg.md`.
 
-**Key functions:**
+Camera motion adds no wall-clock time to steps: delays come from the steps
+themselves, not from animating the page.
 
-- `CameraController.forPage(page, settings)` — One controller per page; `install()` registers the script for future documents too
-- `maybeEngage(locator, percent?)` — Ease onto an element before an interaction; resolves `false` when disabled or the element is gone
-- `follow(point)` — Dead-zone panning toward the pointer; capped per call so catch-up glides
-- `settle(chained)` — Hold `settleMs`, then ease out unless the next action continues on the same target
-- `applyZoomStep(step)` — Manual `{ action: "zoom" }` semantics; runs under every mode
-- `ensureCameraOverlay(page, settings)` — Lazy install/re-sync, used by zoom steps outside `runDemo`
+**Follow feed:** `motion.ts` fires `MouseState.onPointerMove` per synthetic pointer position; `runDemo` wires it to `camera.pointer()`.
 
-**Follow feed:** `motion.ts` fires `MouseState.onPointerMove` per synthetic pointer position; `runDemo` wires it to `controller.follow()` fire-and-forget, so CDP round-trips never pace the bezier loop.
+**Capture scale:** `src/browser/capture-scale.ts` — `captureScaleFor(config)` returns `2` when the camera can be used (`video.zoom.mode` is not `"off"`, any scene zoom mode is not `"off"`, or any step is `zoom`), else `1`. Scale 2 launches Chromium with `--force-device-scale-factor=2` so the video is recorded at 2× resolution and crops stay sharp.
 
 ### `motion.ts` — Mouse Movement
 

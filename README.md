@@ -322,7 +322,7 @@ Generates `.srt`, `.vtt` (subtitles) and `.meta.json` (scene timestamps for inte
 | `check`         | Check/uncheck checkbox                                               |
 | `upload`        | Upload files                                                         |
 | `drag`          | Drag and drop                                                        |
-| `zoom`          | Ease camera to a zoom level, optionally on a target                  |
+| `zoom`          | Ease the video camera to a zoom level, optionally on a target        |
 | `wait`          | Wait for duration                                                    |
 | `waitFor`       | Wait for condition (selector, URL, load state, network, JS function) |
 | `cover`         | Wait for a ready locator and capture the deterministic cover image   |
@@ -377,17 +377,23 @@ measures it on each run instead.
 
 ### `video.zoom`
 
-The camera zooms the frame to a percentage and follows the synthetic pointer
-while it moves, then eases back out — Screen-Studio-style framing, baked into
-the recording itself, so every output format demo-reel renders today (mp4,
-webm), and the planned GIF export, inherits it.
+The camera frames the video, not the page. demo-reel logs what the run does,
+plans a smooth camera path, and applies it as a crop in the final encode, so
+the page is never touched: no reflow, no changed layout, and clicks land
+exactly where Playwright aims them. Every output format (mp4, webm) inherits
+the framing.
+
+Runs that can use the camera record at 2× device scale so the crop stays
+sharp, and the final encode takes roughly 6× longer (about 5 s instead of
+under 1 s for 10 s of 1440p capture). Output resolution is always
+`video.resolution`.
 
 ```ts
 video: {
   resolution: "FHD",
   zoom: {
     mode: "auto",     // "off" (default) | "manual" | "auto"
-    percent: 150,     // zoom level when engaged (100–400)
+    percent: 150,     // zoom level when engaged (100–200)
     deadZone: 0.3,    // fraction of the viewport the cursor may roam without panning
     leadMs: 250,      // eased zoom-in before an auto-triggered action
     settleMs: 600,    // hold on the target after the action before easing out
@@ -395,7 +401,7 @@ video: {
 },
 ```
 
-- **`"off"`** records unzoomed, exactly as before.
+- **`"off"`** never moves the camera. Runs with no zoom anywhere in the config record at 1× and skip the camera encode.
 - **`"manual"`** responds only to explicit `{ action: "zoom" }` steps.
 - **`"auto"`** additionally eases onto every click/hover/type/fill/press/
   select/check/drag target, holds through the action, and eases back out —
@@ -410,10 +416,10 @@ The `zoom` step is author-directed camera work and runs under any mode:
 ```
 
 Scenes can override camera settings for their span (`scenes[i].zoom`), merged
-over `video.zoom`; step parameters win over both. Zooming is browser-style:
-layout reflows like a real user pinching, text stays crisp, and clicks land
-exactly where Playwright aims them. Camera animation takes real time, which
-the recorded timeline already measures — narration placement is unaffected.
+over `video.zoom`; step parameters win over both. `percent` accepts 100–200 in
+all three places (the `zoom` step also accepts 25–100, which means zoom out).
+A `zoom` step whose target cannot be found fails the step. Camera motion adds
+no wall-clock time to steps, and narration placement is unaffected.
 
 ## Modular Video Series
 

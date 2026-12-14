@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** zoom no longer reflows the page; the camera frames the video in post-production and the page is never touched.
+- Runs that use the camera record at 2× device scale, and their final encode takes longer (about 6×).
+- Camera timing no longer adds wall-clock time to steps, so camera runs are shorter; narration sync already reconciles against measured time.
+- **Breaking:** `percent` accepts 100–200 (was up to 400) in `video.zoom`, `scenes[i].zoom` and `zoom` steps; a `zoom` step's own minimum stays 25, where 100 or less means zoom out.
+- A `zoom` step whose target cannot be found now fails the step instead of being skipped silently.
+- **Breaking (API):** `runSteps` and `runStepSimple` no longer take the config parameter, `runDemo` returns `{ sceneTimestamps, cameraEvents }` instead of the timestamps array, and `trimVideo` is replaced by `reencodeVideo(input, output, { trim?, videoFilter? })`.
+
 ## [0.16.0] - 2026-11-28
 
 ### Added
