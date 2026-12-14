@@ -18,6 +18,18 @@ describe("CameraRecorder", () => {
     expect(camera.events).toEqual([{ kind: "settings", atMs: 5, settings }]);
   });
 
+  it("stamps events on the wall clock by default", () => {
+    const before = Date.now();
+    const camera = new CameraRecorder(resolveZoom({ mode: "auto" }));
+    camera.release();
+    const after = Date.now();
+
+    for (const event of camera.events) {
+      expect(event.atMs).toBeGreaterThanOrEqual(before);
+      expect(event.atMs).toBeLessThanOrEqual(after);
+    }
+  });
+
   it("logs a settings event on updateSettings and exposes the new settings", () => {
     const { camera, clock } = recorderAt();
     const next = resolveZoom({ mode: "manual", percent: 180 });

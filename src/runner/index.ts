@@ -172,7 +172,7 @@ export const runDemo = async (
   const resolvedCursor = await installCursorOverlay(page, config.cursor);
   const globalZoom = config.video.zoom;
   const recordingStart = Date.now();
-  const camera = new CameraRecorder(globalZoom, () => Date.now() - recordingStart);
+  const camera = new CameraRecorder(globalZoom);
   const mouseState: MouseState = {
     initialized: false,
     position: { x: 0, y: 0 },
