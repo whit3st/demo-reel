@@ -4,6 +4,8 @@ vi.mock("playwright", () => ({ chromium: { launch: vi.fn() } }));
 
 import { getLocatorCenter, prepareLocator, clamp, applyJitter } from "../src/runner/utils.js";
 import { resolveCursorStart } from "../src/runner/cursor.js";
+import { runDemo } from "../src/runner/index.js";
+import { validateConfig } from "../src/index.js";
 import { createFakeLocator, createFakePage, asPage, asLocator } from "./helpers/fake-page.js";
 
 describe("getLocatorCenter", () => {
@@ -72,10 +74,8 @@ describe("prepareLocator", () => {
 });
 
 describe("resolveCursorStart", () => {
-  const at = (
-    viewport: { width: number; height: number } | null,
-    start: { x: number; y: number },
-  ) => resolveCursorStart(asPage(createFakePage({ viewport })), start);
+  const at = (viewport: { width: number; height: number }, start: { x: number; y: number }) =>
+    resolveCursorStart(viewport, start);
 
   it("leaves an in-bounds point untouched", () => {
     expect(at({ width: 1920, height: 1080 }, { x: 100, y: 200 })).toEqual({ x: 100, y: 200 });
@@ -102,12 +102,6 @@ describe("resolveCursorStart", () => {
   // Math.max(0, width - 1) keeps the range valid rather than producing -1.
   it("collapses to the origin for a zero-size viewport", () => {
     expect(at({ width: 0, height: 0 }, { x: 40, y: 40 })).toEqual({ x: 0, y: 0 });
-  });
-
-  // A page with no viewport (headed browsers can report null) has no bounds to
-  // clamp against, so the requested point must pass through unchanged.
-  it("passes the point through when the viewport is unknown", () => {
-    expect(at(null, { x: 5000, y: -20 })).toEqual({ x: 5000, y: -20 });
   });
 });
 
@@ -151,5 +145,31 @@ describe("applyJitter", () => {
   // A negative delay would be passed to waitForTimeout and throw.
   it("never returns a negative delay", () => {
     expect(applyJitter(100, 5, () => 0)).toBe(0);
+  });
+});
+
+describe("runDemo cursor start", () => {
+  it("clamps against the configured resolution when the page reports no viewport", async () => {
+    const config = validateConfig({
+      video: { resolution: "HD", zoom: { mode: "auto" } },
+      cursor: {
+        start: { x: 5000, y: 5000 },
+        persistPosition: false,
+        type: "dot",
+        size: 10,
+        borderWidth: 2,
+        borderColor: "#000",
+        shadowColor: "#fff",
+      },
+      motion: "instant",
+      typing: "instant",
+      timing: "instant",
+      steps: [{ action: "hover", selector: { strategy: "id", value: "target" } }],
+    });
+    const page = createFakePage({ viewport: null });
+
+    await runDemo(asPage(page), config);
+
+    expect(page.mouse.move.mock.calls[0]).toEqual([1279, 719]);
   });
 });

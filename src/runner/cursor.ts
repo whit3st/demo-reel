@@ -1,14 +1,10 @@
 import type { Page } from "playwright";
 import type { CursorConfig } from "../schemas.js";
+import type { ViewportSize } from "./camera-math.js";
 import type { Point } from "./types.js";
 import { clamp } from "./utils.js";
 
-export const resolveCursorStart = (page: Page, start: Point): Point => {
-  const viewport = page.viewportSize();
-  if (!viewport) {
-    return start;
-  }
-
+export const resolveCursorStart = (viewport: ViewportSize, start: Point): Point => {
   const maxX = Math.max(0, viewport.width - 1);
   const maxY = Math.max(0, viewport.height - 1);
 
@@ -208,8 +204,12 @@ const cursorScript = (cursor: CursorConfig) => {
   }
 };
 
-export const installCursorOverlay = async (page: Page, cursor: CursorConfig) => {
-  const resolvedStart = resolveCursorStart(page, cursor.start);
+export const installCursorOverlay = async (
+  page: Page,
+  cursor: CursorConfig,
+  viewport: ViewportSize,
+) => {
+  const resolvedStart = resolveCursorStart(viewport, cursor.start);
   const resolvedCursor = { ...cursor, start: resolvedStart };
   await page.addInitScript(cursorScript, resolvedCursor);
   await page.evaluate(cursorScript, resolvedCursor);

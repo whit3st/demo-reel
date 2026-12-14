@@ -164,7 +164,7 @@ sequenceDiagram
     Pool->>Page: newPage()
     Pool-->>Stage: BrowserSession { browser, context, page }
 
-    Stage->>Runner: installCursorOverlay(page, cursor)
+    Stage->>Runner: installCursorOverlay(page, cursor, resolution)
     Note over Runner: inject CSS + cursor DOM<br>addInitScript for persistence
 
     loop For each step

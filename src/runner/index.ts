@@ -169,7 +169,7 @@ export const runDemo = async (
   config: DemoReelConfig,
   options: RunDemoOptions = {},
 ): Promise<RunDemoResult> => {
-  const resolvedCursor = await installCursorOverlay(page, config.cursor);
+  const resolvedCursor = await installCursorOverlay(page, config.cursor, config.video.resolution);
   const globalZoom = config.video.zoom;
   const recordingStart = Date.now();
   const camera = new CameraRecorder(globalZoom);

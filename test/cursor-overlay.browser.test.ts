@@ -94,7 +94,7 @@ describe("cursor overlay in a real page", () => {
     it("injects the cursor element into the page", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, dot());
+      await installCursorOverlay(page, dot(), VIEWPORT);
 
       await expect(cursorCount()).resolves.toBe(1);
     });
@@ -102,7 +102,11 @@ describe("cursor overlay in a real page", () => {
     it("resolves and returns the clamped start position", async () => {
       await loadFixture();
 
-      const resolved = await installCursorOverlay(page, dot({ start: { x: 5000, y: 5000 } }));
+      const resolved = await installCursorOverlay(
+        page,
+        dot({ start: { x: 5000, y: 5000 } }),
+        VIEWPORT,
+      );
 
       expect(resolved.start).toEqual({ x: 799, y: 599 });
     });
@@ -112,15 +116,15 @@ describe("cursor overlay in a real page", () => {
     it("does not create a second cursor when installed twice", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, dot());
-      await installCursorOverlay(page, dot());
+      await installCursorOverlay(page, dot(), VIEWPORT);
+      await installCursorOverlay(page, dot(), VIEWPORT);
 
       await expect(cursorCount()).resolves.toBe(1);
     });
 
     it("hides the native cursor", async () => {
       await loadFixture("<button>Hi</button>");
-      await installCursorOverlay(page, dot());
+      await installCursorOverlay(page, dot(), VIEWPORT);
 
       const cursorStyle = await page.evaluate(
         () => getComputedStyle(document.querySelector("button")!).cursor,
@@ -137,7 +141,7 @@ describe("cursor overlay in a real page", () => {
     it("centres a dot cursor on the requested point", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, dot({ size: 20, start: { x: 100, y: 100 } }));
+      await installCursorOverlay(page, dot({ size: 20, start: { x: 100, y: 100 } }), VIEWPORT);
 
       await expect(cursorTranslate()).resolves.toEqual({ x: 90, y: 90 });
     });
@@ -145,7 +149,7 @@ describe("cursor overlay in a real page", () => {
     it("scales the offset with the dot size", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, dot({ size: 40, start: { x: 100, y: 100 } }));
+      await installCursorOverlay(page, dot({ size: 40, start: { x: 100, y: 100 } }), VIEWPORT);
 
       await expect(cursorTranslate()).resolves.toEqual({ x: 80, y: 80 });
     });
@@ -155,7 +159,7 @@ describe("cursor overlay in a real page", () => {
     it("uses the SVG hotspot rather than the centre", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, arrow({ start: { x: 100, y: 100 } }));
+      await installCursorOverlay(page, arrow({ start: { x: 100, y: 100 } }), VIEWPORT);
 
       await expect(cursorTranslate()).resolves.toEqual({ x: 100, y: 100 });
     });
@@ -174,6 +178,7 @@ describe("cursor overlay in a real page", () => {
             hotspot: { x: 12, y: 6 },
           },
         }),
+        VIEWPORT,
       );
 
       await expect(cursorTranslate()).resolves.toEqual({ x: 88, y: 94 });
@@ -184,7 +189,7 @@ describe("cursor overlay in a real page", () => {
     it("clamps to the last addressable pixel", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, dot({ size: 20, start: { x: 5000, y: 5000 } }));
+      await installCursorOverlay(page, dot({ size: 20, start: { x: 5000, y: 5000 } }), VIEWPORT);
 
       // Clamped to (799, 599), then offset by half the 20px dot.
       await expect(cursorTranslate()).resolves.toEqual({ x: 789, y: 589 });
@@ -192,7 +197,7 @@ describe("cursor overlay in a real page", () => {
 
     it("clamps negative coordinates to the origin", async () => {
       await loadFixture();
-      await installCursorOverlay(page, dot({ size: 20, start: { x: 0, y: 0 } }));
+      await installCursorOverlay(page, dot({ size: 20, start: { x: 0, y: 0 } }), VIEWPORT);
 
       await page.mouse.move(-50, -50);
 
@@ -203,7 +208,7 @@ describe("cursor overlay in a real page", () => {
   describe("mouse tracking", () => {
     it("follows the pointer", async () => {
       await loadFixture();
-      await installCursorOverlay(page, dot({ size: 20 }));
+      await installCursorOverlay(page, dot({ size: 20 }), VIEWPORT);
 
       await page.mouse.move(300, 250);
 
@@ -216,7 +221,7 @@ describe("cursor overlay in a real page", () => {
 
     it("does not touch localStorage when persistence is off", async () => {
       await loadFixture();
-      await installCursorOverlay(page, dot({ persistPosition: false }));
+      await installCursorOverlay(page, dot({ persistPosition: false }), VIEWPORT);
 
       await page.mouse.move(120, 130);
 
@@ -225,7 +230,7 @@ describe("cursor overlay in a real page", () => {
 
     it("stores the position under the default key", async () => {
       await loadFixture();
-      await installCursorOverlay(page, dot({ persistPosition: true }));
+      await installCursorOverlay(page, dot({ persistPosition: true }), VIEWPORT);
 
       await page.mouse.move(120, 130);
 
@@ -239,6 +244,7 @@ describe("cursor overlay in a real page", () => {
       await installCursorOverlay(
         page,
         dot({ persistPosition: true, storageKey: "my.cursor" } as Partial<CursorConfig>),
+        VIEWPORT,
       );
 
       await page.mouse.move(60, 70);
@@ -260,6 +266,7 @@ describe("cursor overlay in a real page", () => {
       await installCursorOverlay(
         page,
         dot({ size: 20, persistPosition: true, start: { x: 0, y: 0 } }),
+        VIEWPORT,
       );
 
       await expect(cursorTranslate()).resolves.toEqual({ x: 190, y: 140 });
@@ -271,6 +278,7 @@ describe("cursor overlay in a real page", () => {
       await installCursorOverlay(
         page,
         dot({ size: 20, persistPosition: true, start: { x: 400, y: 300 } }),
+        VIEWPORT,
       );
 
       await expect(cursorTranslate()).resolves.toEqual({ x: 390, y: 290 });
@@ -293,6 +301,7 @@ describe("cursor overlay in a real page", () => {
         await installCursorOverlay(
           page,
           dot({ size: 20, persistPosition: true, start: { x: 400, y: 300 } }),
+          VIEWPORT,
         );
 
         await expect(cursorTranslate()).resolves.toEqual({ x: 390, y: 290 });
@@ -305,7 +314,7 @@ describe("cursor overlay in a real page", () => {
     // record with no visible cursor at all and nothing would report it.
     it("reinstates the cursor after it is removed from the DOM", async () => {
       await loadFixture();
-      const resolved = await installCursorOverlay(page, dot());
+      const resolved = await installCursorOverlay(page, dot(), VIEWPORT);
       await page.evaluate(() => document.getElementById("__pw_cursor")?.remove());
 
       await ensureCursorOverlay(page, resolved);
@@ -315,7 +324,7 @@ describe("cursor overlay in a real page", () => {
 
     it("leaves an existing cursor untouched", async () => {
       await loadFixture();
-      const resolved = await installCursorOverlay(page, dot({ start: { x: 50, y: 50 } }));
+      const resolved = await installCursorOverlay(page, dot({ start: { x: 50, y: 50 } }), VIEWPORT);
 
       await ensureCursorOverlay(page, resolved);
 
@@ -328,7 +337,7 @@ describe("cursor overlay in a real page", () => {
     it("renders the SVG markup for an svg cursor", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, arrow());
+      await installCursorOverlay(page, arrow(), VIEWPORT);
 
       await expect(page.locator("#__pw_cursor svg").count()).resolves.toBe(1);
     });
@@ -336,7 +345,7 @@ describe("cursor overlay in a real page", () => {
     it("sizes an svg cursor from its declared dimensions", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, arrow());
+      await installCursorOverlay(page, arrow(), VIEWPORT);
 
       const box = await page.evaluate(() => {
         const style = getComputedStyle(document.getElementById("__pw_cursor")!);
@@ -348,7 +357,11 @@ describe("cursor overlay in a real page", () => {
     it("gives a dot cursor its border and rounded shape", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, dot({ size: 20, borderWidth: 3, borderColor: "#ff0000" }));
+      await installCursorOverlay(
+        page,
+        dot({ size: 20, borderWidth: 3, borderColor: "#ff0000" }),
+        VIEWPORT,
+      );
 
       const style = await page.evaluate(() => {
         const computed = getComputedStyle(document.getElementById("__pw_cursor")!);
@@ -368,7 +381,7 @@ describe("cursor overlay in a real page", () => {
     it("does not render an svg element for a dot cursor", async () => {
       await loadFixture();
 
-      await installCursorOverlay(page, dot());
+      await installCursorOverlay(page, dot(), VIEWPORT);
 
       await expect(page.locator("#__pw_cursor svg").count()).resolves.toBe(0);
     });
