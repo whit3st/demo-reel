@@ -107,9 +107,9 @@ ranged from 3.7s to 9.5s. The pipeline measures it per run instead.
 
 ### Video Zoom
 
-`video.zoom` configures the video camera (framing applied to the recording in post-production); all fields carry defaults, so an
-omitted block parses to `{ mode: "off", percent: 150, deadZone: 0.3, leadMs:
-250, settleMs: 600 }`.
+`video.zoom` configures the video camera (framing applied to the recording in
+post-production); all fields carry defaults, so an omitted block parses to
+`{ mode: "off", percent: 150, deadZone: 0.3, leadMs: 250, settleMs: 600 }`.
 
 | Field      | Type                          | Meaning                                                |
 | ---------- | ----------------------------- | ------------------------------------------------------ |

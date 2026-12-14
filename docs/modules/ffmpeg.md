@@ -11,11 +11,11 @@ Single, shared FFmpeg wrapper for all audio/video processing. Replaces two dupli
 
 `src/ffmpeg/`
 
-## File
+## Files
 
 ### `utils.ts`
 
-Single file consolidating all FFmpeg functionality.
+All audio/video FFmpeg functionality: binary resolution, execution, merge, re-encode, probing.
 
 ### `camera-filter.ts`
 
@@ -101,6 +101,7 @@ export function buildFfmpegArgs(
   outputPath: string,
   audio: AudioConfig,
   trim?: VideoTrim,
+  videoFilter?: VideoFilter,
 ): string[];
 ```
 

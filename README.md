@@ -401,7 +401,7 @@ video: {
 },
 ```
 
-- **`"off"`** never moves the camera. Runs with no zoom anywhere in the config record at 1× and skip the camera encode.
+- **`"off"`** never moves the camera on its own; `zoom` steps still run. Runs with no zoom anywhere in the config record at 1× and skip the camera encode.
 - **`"manual"`** responds only to explicit `{ action: "zoom" }` steps.
 - **`"auto"`** additionally eases onto every click/hover/type/fill/press/
   select/check/drag target, holds through the action, and eases back out —
