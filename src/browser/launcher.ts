@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { join } from "path";
 import type { DemoReelConfig } from "../schemas.js";
+import { captureScaleFor } from "./capture-scale.js";
 import type { BrowserSession } from "./types.js";
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -36,28 +37,63 @@ export async function launchBrowser(
   });
   context.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
   const page = await context.newPage();
-  return { browser, context, page, isRecording: false };
+  return { browser, context, page, isRecording: false, captureScale: 1 };
 }
 
 export async function launchRecordingBrowser(
   config: DemoReelConfig,
   headed: boolean = false,
 ): Promise<BrowserSession> {
-  const browser = await chromium.launch(chromiumLaunchOptions(headed));
-  const context = await browser.newContext({
-    viewport: config.video.resolution,
-    recordVideo: {
-      dir: join(process.cwd(), ".demo-reel-temp"),
-      size: config.video.resolution,
-    },
-  });
+  const captureScale = captureScaleFor(config);
+  const { width, height } = config.video.resolution;
+  const recordingDir = join(process.cwd(), ".demo-reel-temp");
+
+  // Playwright pins deviceScaleFactor to 1 whenever a viewport is given, and
+  // recordVideo then pads the unscaled picture with grey. Scale 2 therefore
+  // sizes the window and device scale at the browser level, leaves the context
+  // viewport null, and fixes the CSS viewport over CDP instead.
+  const browser = await chromium.launch(
+    captureScale === 2
+      ? {
+          ...chromiumLaunchOptions(headed),
+          args: ["--force-device-scale-factor=2", `--window-size=${width},${height}`],
+        }
+      : chromiumLaunchOptions(headed),
+  );
+  const context = await browser.newContext(
+    captureScale === 2
+      ? {
+          viewport: null,
+          recordVideo: { dir: recordingDir, size: { width: width * 2, height: height * 2 } },
+        }
+      : {
+          viewport: config.video.resolution,
+          recordVideo: { dir: recordingDir, size: config.video.resolution },
+        },
+  );
   context.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
   const page = await context.newPage();
+  if (captureScale === 2) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 0,
+      mobile: false,
+    });
+  }
   // Stamped here rather than before newContext: the video begins with the page
   // that records it, so this is the tightest signal the API offers for frame
   // zero. Verified against encoded output — recorded duration tracks this clock
   // to well under a percent.
-  return { browser, context, page, isRecording: true, recordingStartedAt: Date.now() };
+  return {
+    browser,
+    context,
+    page,
+    isRecording: true,
+    captureScale,
+    recordingStartedAt: Date.now(),
+  };
 }
 
 export async function closeSession(

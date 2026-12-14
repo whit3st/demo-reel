@@ -52,6 +52,7 @@ export class RecordingStage implements Stage {
             await session.page.screenshot({
               path: coverPath,
               animations: "disabled",
+              scale: "css",
               caret: "hide",
             });
             ctx.tempCoverPath = coverPath;

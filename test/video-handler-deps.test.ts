@@ -460,7 +460,10 @@ describe("startBrowser", () => {
   });
 
   it("launches browser and returns video result", async () => {
-    const config = { video: { resolution: { width: 1920, height: 1080 } } } as any;
+    const config = {
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
+    } as any;
     const result = await startBrowser(config, false);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: true });
@@ -475,7 +478,10 @@ describe("startBrowser", () => {
   });
 
   it("launches headed browser", async () => {
-    const config = { video: { resolution: { width: 1920, height: 1080 } } } as any;
+    const config = {
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
+    } as any;
     await startBrowser(config, true);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: false });
@@ -483,7 +489,10 @@ describe("startBrowser", () => {
 
   it("registers the session for process-interrupt cleanup", async () => {
     const before = cleanupTargetCount();
-    const config = { video: { resolution: { width: 1920, height: 1080 } } } as any;
+    const config = {
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
+    } as any;
 
     const result = await startBrowser(config, false);
 
@@ -503,7 +512,10 @@ describe("startRecording", () => {
   });
 
   it("launches with video recording config", async () => {
-    const config = { video: { resolution: { width: 1920, height: 1080 } } } as any;
+    const config = {
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
+    } as any;
     const result = await startRecording(config, false);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: true });
@@ -518,7 +530,10 @@ describe("startRecording", () => {
   });
 
   it("launches headed recording", async () => {
-    const config = { video: { resolution: { width: 1920, height: 1080 } } } as any;
+    const config = {
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
+    } as any;
     await startRecording(config, true);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: false });
@@ -526,7 +541,10 @@ describe("startRecording", () => {
 
   it("registers the recording for process-interrupt cleanup", async () => {
     const before = cleanupTargetCount();
-    const config = { video: { resolution: { width: 1920, height: 1080 } } } as any;
+    const config = {
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
+    } as any;
 
     const result = await startRecording(config, false);
 
@@ -609,7 +627,7 @@ describe("runVideoScenario", () => {
 
   it("runs all steps with instant timing in dry-run mode", async () => {
     const config = {
-      video: { resolution: { width: 1920, height: 1080 } },
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
       scenes: [
         { narration: "Intro scene", stepIndex: 0 },
         { narration: "Main scene", stepIndex: 1 },
@@ -685,7 +703,8 @@ describe("runVideoScenario", () => {
     launchMock.mockResolvedValueOnce(browserMock).mockResolvedValueOnce(postBrowserMock);
 
     const config = {
-      video: { resolution: { width: 1920, height: 1080 } },
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
       postSteps: [{ action: "click", selector: "#done" }],
     } as any;
 
@@ -724,7 +743,8 @@ describe("runVideoScenario", () => {
     launchMock.mockResolvedValueOnce(browserMock).mockResolvedValueOnce(postBrowserMock);
 
     const config = {
-      video: { resolution: { width: 1920, height: 1080 } },
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
       postSteps: [{ action: "click", selector: "#cleanup" }],
     } as any;
 
@@ -750,7 +770,8 @@ describe("runVideoScenario", () => {
     launchMock.mockResolvedValueOnce(browserMock).mockResolvedValueOnce(postBrowserMock);
 
     const config = {
-      video: { resolution: { width: 1920, height: 1080 } },
+      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
+      steps: [],
       postSteps: [{ action: "click", selector: "#cleanup" }],
     } as any;
 

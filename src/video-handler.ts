@@ -36,6 +36,7 @@ export interface VideoResult {
   context: BrowserContext;
   browser: Browser;
   tempVideoPath: string;
+  captureScale: CaptureScale;
   /** Detaches the SIGINT cleanup target opened with this browser. */
   unregisterCleanup?: () => void;
 }
@@ -147,6 +148,7 @@ import {
   closeSession as _closeSession,
 } from "./browser/launcher.js";
 import { registerSessionCleanup } from "./browser/cleanup.js";
+import type { CaptureScale } from "./browser/capture-scale.js";
 import type { BrowserSession } from "./browser/types.js";
 
 export async function startBrowser(
@@ -160,6 +162,7 @@ export async function startBrowser(
     context: session.context,
     browser: session.browser,
     tempVideoPath: "",
+    captureScale: session.captureScale,
     unregisterCleanup: registerSessionCleanup(session),
   };
 }
@@ -175,6 +178,7 @@ export async function startRecording(
     context: session.context,
     browser: session.browser,
     tempVideoPath: "",
+    captureScale: session.captureScale,
     unregisterCleanup: registerSessionCleanup(session),
   };
 }
@@ -198,6 +202,7 @@ export async function stopRecording(
     context: result.context,
     browser: result.browser,
     isRecording: true,
+    captureScale: result.captureScale,
   };
 
   const tempVideoPath = await _closeSession(session, saveSessionFn);
@@ -676,6 +681,7 @@ export async function runVideoScenario(
         await recording.page.screenshot({
           path: coverPath,
           animations: "disabled",
+          scale: "css",
           caret: "hide",
         });
       },
