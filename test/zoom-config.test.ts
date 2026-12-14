@@ -87,9 +87,7 @@ describe("zoom config schema", () => {
   });
 
   it("carries scene-level overrides into runtime scenes", () => {
-    const { steps: _omitted, ...sceneInput } = baseConfig() as Parameters<
-      typeof demoReelConfigSchema.parse
-    >[0];
+    const { steps: _omitted, ...sceneInput } = baseConfig();
     sceneInput.scenes = [
       { narration: "intro", steps: [{ action: "wait", ms: 10 }] },
       {
@@ -106,9 +104,7 @@ describe("zoom config schema", () => {
   });
 
   it("rejects a scene override percent above 200", () => {
-    const { steps: _omitted, ...sceneInput } = baseConfig() as Parameters<
-      typeof demoReelConfigSchema.parse
-    >[0];
+    const { steps: _omitted, ...sceneInput } = baseConfig();
     sceneInput.scenes = [
       {
         narration: "feature",

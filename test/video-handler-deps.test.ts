@@ -111,7 +111,7 @@ vi.mock("../src/ffmpeg/utils.js", async (importOriginal) => {
 import { measureMediaDurationMs } from "../src/ffmpeg/utils.js";
 import { buildCameraFilter, buildCameraSendcmd } from "../src/ffmpeg/camera-filter.js";
 import { planCameraPath } from "../src/runner/camera-plan.js";
-import { demoReelConfigSchema, type DemoReelConfigInput } from "../src/schemas.js";
+import { demoReelConfigSchema } from "../src/schemas.js";
 import type { CameraEvent } from "../src/runner/camera-events.js";
 
 vi.mock("playwright", () => ({
@@ -127,6 +127,16 @@ import {
   runVideoScenario,
 } from "../src/video-handler.js";
 import { cleanupTargetCount } from "../src/process-cleanup.js";
+
+const fhdConfig = () =>
+  demoReelConfigSchema.parse({
+    video: { resolution: { width: 1920, height: 1080 } },
+    cursor: "dot",
+    motion: "instant",
+    typing: "instant",
+    timing: "instant",
+    steps: [{ action: "goto", url: "https://example.com" }],
+  });
 
 // ── handleAuth ────────────────────────────────────────────────────
 describe("handleAuth", () => {
@@ -478,10 +488,7 @@ describe("startBrowser", () => {
   });
 
   it("launches browser and returns video result", async () => {
-    const config = {
-      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
-      steps: [],
-    } as any;
+    const config = fhdConfig();
     const result = await startBrowser(config, false);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: true });
@@ -496,10 +503,7 @@ describe("startBrowser", () => {
   });
 
   it("launches headed browser", async () => {
-    const config = {
-      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
-      steps: [],
-    } as any;
+    const config = fhdConfig();
     await startBrowser(config, true);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: false });
@@ -507,10 +511,7 @@ describe("startBrowser", () => {
 
   it("registers the session for process-interrupt cleanup", async () => {
     const before = cleanupTargetCount();
-    const config = {
-      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
-      steps: [],
-    } as any;
+    const config = fhdConfig();
 
     const result = await startBrowser(config, false);
 
@@ -530,10 +531,7 @@ describe("startRecording", () => {
   });
 
   it("launches with video recording config", async () => {
-    const config = {
-      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
-      steps: [],
-    } as any;
+    const config = fhdConfig();
     const result = await startRecording(config, false);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: true });
@@ -548,10 +546,7 @@ describe("startRecording", () => {
   });
 
   it("launches headed recording", async () => {
-    const config = {
-      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
-      steps: [],
-    } as any;
+    const config = fhdConfig();
     await startRecording(config, true);
 
     expect(launchMock).toHaveBeenCalledWith({ headless: false });
@@ -559,10 +554,7 @@ describe("startRecording", () => {
 
   it("registers the recording for process-interrupt cleanup", async () => {
     const before = cleanupTargetCount();
-    const config = {
-      video: { resolution: { width: 1920, height: 1080 }, zoom: { mode: "off" } },
-      steps: [],
-    } as any;
+    const config = fhdConfig();
 
     const result = await startRecording(config, false);
 
@@ -662,7 +654,7 @@ describe("runVideoScenario", () => {
     browserMock.newContext.mockResolvedValue(contextMock);
     contextMock.newPage.mockResolvedValue(pageMock);
     launchMock.mockResolvedValue(browserMock);
-    (runDemoMock as any).mockResolvedValue({
+    vi.mocked(runDemoMock).mockResolvedValue({
       sceneTimestamps: [
         { sceneIndex: 0, narration: "Intro scene", startMs: 0, endMs: 500, isIntro: true },
         { sceneIndex: 1, narration: "Main scene", startMs: 500, endMs: 1000, isIntro: false },
@@ -697,7 +689,7 @@ describe("runVideoScenario", () => {
     browserMock.newContext.mockResolvedValue(contextMock);
     contextMock.newPage.mockResolvedValue(pageMock);
     launchMock.mockResolvedValue(browserMock);
-    (runDemoMock as any).mockResolvedValue({ sceneTimestamps: [], cameraEvents: [] });
+    vi.mocked(runDemoMock).mockResolvedValue({ sceneTimestamps: [], cameraEvents: [] });
     videoMock.path.mockResolvedValue("/tmp/video.webm");
     pageMock.video.mockReturnValue(videoMock);
     pageMock.close.mockResolvedValue(undefined);
@@ -829,7 +821,7 @@ describe("runVideoScenario camera", () => {
     typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
     timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
     steps: [{ action: "goto", url: "https://example.com" }],
-  } as DemoReelConfigInput);
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();

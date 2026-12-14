@@ -3,28 +3,27 @@ import { demoReelConfigSchema } from "../src/schemas.js";
 import type { DemoReelConfigInput } from "../src/schemas.js";
 import { captureScaleFor, captureSize } from "../src/browser/capture-scale.js";
 
-const baseFields = (): DemoReelConfigInput =>
-  ({
-    video: { resolution: { width: 1280, height: 720 } },
-    cursor: {
-      start: { x: 100, y: 100 },
-      persistPosition: false,
-      type: "dot",
-      size: 10,
-      borderWidth: 2,
-      borderColor: "#000",
-      shadowColor: "#fff",
-    },
-    motion: {
-      moveDurationMs: 500,
-      moveStepsMin: 20,
-      stepsPerPx: 10,
-      clickDelayMs: 100,
-      curve: { offsetRatio: 0.1, offsetMin: 5, offsetMax: 50, easing: "easeInOutCubic" },
-    },
-    typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
-    timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
-  }) as DemoReelConfigInput;
+const baseFields = (): DemoReelConfigInput => ({
+  video: { resolution: { width: 1280, height: 720 } },
+  cursor: {
+    start: { x: 100, y: 100 },
+    persistPosition: false,
+    type: "dot",
+    size: 10,
+    borderWidth: 2,
+    borderColor: "#000",
+    shadowColor: "#fff",
+  },
+  motion: {
+    moveDurationMs: 500,
+    moveStepsMin: 20,
+    stepsPerPx: 10,
+    clickDelayMs: 100,
+    curve: { offsetRatio: 0.1, offsetMin: 5, offsetMax: 50, easing: "easeInOutCubic" },
+  },
+  typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
+  timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
+});
 
 const baseConfig = (): DemoReelConfigInput => ({
   ...baseFields(),

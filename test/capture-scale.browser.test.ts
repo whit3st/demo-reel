@@ -32,7 +32,7 @@ const configWith = (
     typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
     timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
     steps: [{ action: "goto", url: "https://example.com" }],
-  } as DemoReelConfigInput);
+  });
 
 const probeSize = async (path: string): Promise<string> => {
   const output = await runFfprobe(await getFfprobePath(), [

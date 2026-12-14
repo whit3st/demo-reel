@@ -6,7 +6,7 @@ vi.mock("../src/video-handler.js", () => ({ processVideoWithAudio }));
 
 import { AudioMixStage } from "../src/stages/audio-mix.js";
 import { PipelineContext } from "../src/pipeline/context.js";
-import { demoReelConfigSchema, type DemoReelConfigInput } from "../src/schemas.js";
+import { demoReelConfigSchema } from "../src/schemas.js";
 import type { CameraTrack } from "../src/video-handler.js";
 
 const config = demoReelConfigSchema.parse({
@@ -30,7 +30,7 @@ const config = demoReelConfigSchema.parse({
   typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
   timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
   steps: [{ action: "goto", url: "https://example.com" }],
-} as DemoReelConfigInput);
+});
 
 const makeCtx = () => {
   const ctx = new PipelineContext({

@@ -4,7 +4,7 @@ import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeSession, launchRecordingBrowser } from "../src/browser/launcher.js";
 import { getFfprobePath, runFfprobe } from "../src/ffmpeg/utils.js";
-import { demoReelConfigSchema, type DemoReelConfigInput } from "../src/schemas.js";
+import { demoReelConfigSchema } from "../src/schemas.js";
 import { processVideoWithAudio } from "../src/video-handler.js";
 import type { BrowserSession } from "../src/browser/types.js";
 
@@ -33,7 +33,7 @@ const config = demoReelConfigSchema.parse({
   typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
   timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
   steps: [{ action: "goto", url: "https://example.com" }],
-} as DemoReelConfigInput);
+});
 
 const requirePath = (path: string | null): string => {
   if (!path) throw new Error("No video was recorded");
