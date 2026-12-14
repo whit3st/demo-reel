@@ -1,14 +1,5 @@
 import type { Point } from "./types.js";
 
-/**
- * Pure camera arithmetic. These functions are unit-tested directly and are
- * also embedded into the injected camera script by source (fn.toString()), so
- * the page-side behaviour and these tests can never drift apart. They must
- * stay dependency-free — no imports beyond types, no DOM, no Node APIs, and
- * crucially no references to other module-scope helpers: a serialised
- * function carries its body only, never its closures.
- */
-
 export interface ViewportSize {
   width: number;
   height: number;
@@ -24,8 +15,6 @@ export const deadZoneOverflow = (
   viewport: ViewportSize,
   deadZoneFraction: number,
 ): Point => {
-  // Inlined clamp — this function is serialised by source into the camera
-  // script, so it cannot reach for module-scope helpers.
   const clamped = Math.min(1, Math.max(0, deadZoneFraction));
   const boxWidth = viewport.width * clamped;
   const boxHeight = viewport.height * clamped;
@@ -64,17 +53,11 @@ export const easeInOutCubicAt = (t: number) => {
 export const zoomForPercent = (percent: number) => Math.max(1, percent / 100);
 
 /**
- * Visual pixels to zoomed-local pixels. Event clientX/Y arrive in visual
- * space; anything drawn inside the zoomed root must divide by the active
- * zoom factor to land in the same place.
- */
-export const visualToLocal = (value: number, zoomFactor: number) =>
-  zoomFactor === 0 ? value : value / zoomFactor;
-
-/**
  * Per-frame pan budget while following the pointer. Tuned against the
  * runner's ~8-25ms pointer cadence: large enough to keep up across the
  * viewport within a gesture, small enough that the glide reads as camera
  * work rather than a jump cut.
  */
 export const MAX_PAN_PX_PER_FRAME = 72;
+
+export const MAX_PAN_PX_PER_SECOND = 1800;

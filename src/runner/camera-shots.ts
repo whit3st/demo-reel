@@ -1,0 +1,140 @@
+import { resolveZoom, type ZoomSettings } from "../schemas.js";
+import type { CameraEvent, Rect } from "./camera-events.js";
+import type { ViewportSize } from "./camera-math.js";
+import type { Point } from "./types.js";
+
+export type Tween<T> = { startMs: number; endMs: number; to: T };
+export type Timed<T> = { atMs: number; value: T };
+export type Setting<T> = { startMs: number; value: T };
+
+export type CameraTimeline = {
+  zoom: Tween<number>[];
+  centre: Tween<Point>[];
+  deadZone: Setting<number>[];
+  pointer: Timed<Point>[];
+};
+
+type Shot = {
+  zoom: number;
+  settings: ZoomSettings;
+  holdUntilMs: number | null;
+  released: boolean;
+};
+
+const MIN_EASE_OUT_MS = 200;
+
+const easeOutMs = (settings: ZoomSettings) => Math.max(settings.leadMs, MIN_EASE_OUT_MS);
+
+const rectCentre = (rect: Rect): Point => ({
+  x: rect.x + rect.width / 2,
+  y: rect.y + rect.height / 2,
+});
+
+const pushTween = <T>(track: Tween<T>[], startMs: number, endMs: number, to: T) => {
+  const previousEnd = track.length > 0 ? track[track.length - 1].endMs : -Infinity;
+  const start = Math.max(startMs, previousEnd);
+  track.push({ startMs: start, endMs: Math.max(endMs, start), to });
+};
+
+class TimelineBuilder {
+  private readonly timeline: CameraTimeline;
+  private readonly home: Point;
+  private settings = resolveZoom();
+  private shot: Shot | null = null;
+
+  constructor(viewport: ViewportSize) {
+    this.home = { x: viewport.width / 2, y: viewport.height / 2 };
+    this.timeline = {
+      zoom: [],
+      centre: [],
+      deadZone: [{ startMs: -Infinity, value: this.settings.deadZone }],
+      pointer: [],
+    };
+  }
+
+  apply(event: CameraEvent): void {
+    switch (event.kind) {
+      case "settings":
+        this.changeSettings(event.atMs, event.settings);
+        break;
+      case "pointer":
+        this.timeline.pointer.push({ atMs: event.atMs, value: event.point });
+        break;
+      case "engage":
+        this.engage(event.atMs, event.zoom, event.rect);
+        break;
+      case "action":
+        this.action(event.atMs, event.rect);
+        break;
+      case "release":
+        this.release(event.atMs);
+        break;
+    }
+  }
+
+  finish(): CameraTimeline {
+    this.easeOut();
+    return this.timeline;
+  }
+
+  private changeSettings(atMs: number, next: ZoomSettings) {
+    if (this.settings.mode !== "off" && next.mode === "off") {
+      this.release(atMs);
+    }
+    this.settings = next;
+  }
+
+  private engage(atMs: number, zoom: number, rect: Rect | null) {
+    const leadStartMs = atMs - this.settings.leadMs;
+    const previous = this.shot;
+    const merges = previous !== null && this.overlaps(previous, leadStartMs);
+    const shotZoom = merges ? Math.max(previous.zoom, zoom) : zoom;
+    if (!merges) {
+      this.easeOut();
+    }
+    this.shot = { zoom: shotZoom, settings: this.settings, holdUntilMs: null, released: false };
+    pushTween(this.timeline.zoom, leadStartMs, atMs, shotZoom);
+    if (rect) {
+      pushTween(this.timeline.centre, leadStartMs, atMs, rectCentre(rect));
+    }
+    this.timeline.deadZone.push({ startMs: atMs, value: this.settings.deadZone });
+  }
+
+  private action(atMs: number, rect: Rect | null) {
+    if (!this.shot || this.shot.released) return;
+    if (rect) {
+      pushTween(this.timeline.centre, atMs - this.shot.settings.leadMs, atMs, rectCentre(rect));
+    }
+    this.shot.holdUntilMs = atMs + this.shot.settings.settleMs;
+  }
+
+  private release(atMs: number) {
+    if (!this.shot || this.shot.released) return;
+    this.shot.holdUntilMs = Math.min(this.shot.holdUntilMs ?? atMs, atMs);
+    this.shot.released = true;
+  }
+
+  private overlaps(shot: Shot, leadStartMs: number) {
+    return shot.holdUntilMs === null || leadStartMs < shot.holdUntilMs + easeOutMs(shot.settings);
+  }
+
+  private easeOut() {
+    const shot = this.shot;
+    this.shot = null;
+    if (!shot || shot.holdUntilMs === null) return;
+    const endMs = shot.holdUntilMs + easeOutMs(shot.settings);
+    pushTween(this.timeline.zoom, shot.holdUntilMs, endMs, 1);
+    pushTween(this.timeline.centre, shot.holdUntilMs, endMs, this.home);
+  }
+}
+
+export function buildCameraTimeline(
+  events: readonly CameraEvent[],
+  viewport: ViewportSize,
+): CameraTimeline {
+  const builder = new TimelineBuilder(viewport);
+  for (const event of [...events].sort((a, b) => a.atMs - b.atMs)) {
+    builder.apply(event);
+  }
+  return builder.finish();
+}
