@@ -45,12 +45,18 @@ const clampCentre = (centre: Point, zoom: number, viewport: ViewportSize): Point
   y: clampAxis(centre.y, viewport.height, zoom),
 });
 
+const insideCrop = (point: Point, centre: Point, zoom: number, viewport: ViewportSize) =>
+  Math.abs(point.x - centre.x) <= viewport.width / (2 * zoom) &&
+  Math.abs(point.y - centre.y) <= viewport.height / (2 * zoom);
+
 class CentreTracker {
   private centre: Point;
   private tweenFrom: Point;
   private enteredTween = -1;
   private settledTween = -1;
   private nextPointer = 0;
+  private lastPointer: Point | null = null;
+  private freedAnchor = -1;
 
   constructor(
     private readonly timeline: CameraTimeline,
@@ -63,7 +69,9 @@ class CentreTracker {
 
   advance(atMs: number, zoom: number): Point {
     const pointer = this.pointerMovedTo(atMs);
-    const target = this.tweenTarget(atMs) ?? this.follow(pointer, atMs, zoom);
+    const target =
+      this.tweenTarget(atMs) ??
+      (this.anchored(atMs, zoom) ? this.centre : this.follow(pointer, atMs, zoom));
     this.centre = clampCentre(target, zoom, this.viewport);
     return this.centre;
   }
@@ -75,7 +83,22 @@ class CentreTracker {
       latest = pointers[this.nextPointer].value;
       this.nextPointer++;
     }
+    if (latest) this.lastPointer = latest;
     return latest;
+  }
+
+  private anchored(atMs: number, zoom: number): boolean {
+    const anchors = this.timeline.anchors;
+    const index = lastIndexStartedBy(anchors, atMs);
+    if (index < 0 || index <= this.freedAnchor) return false;
+    const anchor = anchors[index];
+    if (atMs >= anchor.endMs) return false;
+    if (atMs < anchor.actionMs) return true;
+    if (this.lastPointer && insideCrop(this.lastPointer, this.centre, zoom, this.viewport)) {
+      this.freedAnchor = index;
+      return false;
+    }
+    return true;
   }
 
   private tweenTarget(atMs: number): Point | null {

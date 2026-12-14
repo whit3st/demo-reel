@@ -210,7 +210,7 @@ describe("planCameraPath", () => {
     const atEdge = Array.from({ length: 50 }, (_, index) =>
       pointer(1020 + index * 20, { x: 960 + (index % 2), y: 360 }),
     );
-    const frames = plan([engage(1000, 2, rectAround(640, 360)), ...atEdge], 2200);
+    const frames = plan([engage(1000, 2, rectAround(640, 360), "step"), ...atEdge], 2200);
 
     expectCentre(frameAt(frames, 1000), 640, 360);
     expect(frameAt(frames, 1040).centre.x).toBeCloseTo(640 + maxPanPerFrame, 6);
@@ -221,6 +221,66 @@ describe("planCameraPath", () => {
       expect(step).toBeLessThanOrEqual(maxPanPerFrame + 1e-9);
     }
     expect(frameAt(frames, 2000).centre.x).toBeGreaterThan(800);
+  });
+
+  it("holds an auto shot on its target while the pointer travels in from afar", () => {
+    const target = rectAround(1000, 600, 60);
+    const from = { x: 100, y: 100 };
+    const to = { x: 1000, y: 600 };
+    const travel = Array.from({ length: 26 }, (_, index) =>
+      pointer(1000 + index * 20, {
+        x: interpolate(from.x, to.x, index / 25),
+        y: interpolate(from.y, to.y, index / 25),
+      }),
+    );
+    const frames = plan([
+      pointer(0, from),
+      engage(1000, 1.5, target),
+      ...travel,
+      action(1600, target),
+    ]);
+    const anchor = frameAt(frames, 1000).centre;
+
+    for (const frame of framesBetween(frames, 1000, 1600)) {
+      expectCentre(frame, anchor.x, anchor.y);
+    }
+  });
+
+  it("follows the pointer inside an auto shot once its action has landed", () => {
+    const maxPanPerFrame = MAX_PAN_PX_PER_SECOND / FPS;
+    const atEdge = Array.from({ length: 20 }, (_, index) =>
+      pointer(1220 + index * 20, { x: 959 + (index % 2), y: 360 }),
+    );
+    const frames = plan(
+      [
+        pointer(1000, { x: 640, y: 360 }),
+        engage(1000, 2, rectAround(640, 360)),
+        action(1200, rectAround(640, 360)),
+        ...atEdge,
+      ],
+      1700,
+    );
+
+    expectCentre(frameAt(frames, 1200), 640, 360);
+    expect(frameAt(frames, 1240).centre.x).toBeCloseTo(640 + maxPanPerFrame, 6);
+  });
+
+  it("waits for the pointer to enter the crop before following after the action", () => {
+    const frames = plan(
+      [
+        pointer(1000, { x: 40, y: 40 }),
+        engage(1000, 2, rectAround(640, 360)),
+        action(1200, rectAround(640, 360)),
+        pointer(1300, { x: 30, y: 40 }),
+        pointer(1400, { x: 340, y: 200 }),
+      ],
+      1700,
+    );
+
+    for (const frame of framesBetween(frames, 1000, 1360)) {
+      expectCentre(frame, 640, 360);
+    }
+    expect(frameAt(frames, 1400).centre.x).toBeLessThan(640);
   });
 
   it("holds still while the pointer moves inside the dead zone", () => {

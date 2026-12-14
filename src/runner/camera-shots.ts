@@ -6,12 +6,14 @@ import type { Point } from "./types.js";
 export type Tween<T> = { startMs: number; endMs: number; to: T };
 export type Timed<T> = { atMs: number; value: T };
 export type Setting<T> = { startMs: number; value: T };
+export type Anchor = { startMs: number; actionMs: number; endMs: number };
 
 export type CameraTimeline = {
   zoom: Tween<number>[];
   centre: Tween<Point>[];
   deadZone: Setting<number>[];
   pointer: Timed<Point>[];
+  anchors: Anchor[];
 };
 
 type EngageEvent = Extract<CameraEvent, { kind: "engage" }>;
@@ -45,6 +47,7 @@ class TimelineBuilder {
   private readonly home: Point;
   private settings = resolveZoom();
   private shot: Shot | null = null;
+  private openAnchor: Omit<Anchor, "endMs"> | null = null;
 
   constructor(viewport: ViewportSize) {
     this.home = { x: viewport.width / 2, y: viewport.height / 2 };
@@ -53,6 +56,7 @@ class TimelineBuilder {
       centre: [],
       deadZone: [{ startMs: -Infinity, value: this.settings.deadZone }],
       pointer: [],
+      anchors: [],
     };
   }
 
@@ -78,6 +82,7 @@ class TimelineBuilder {
 
   finish(): CameraTimeline {
     this.easeOut();
+    this.closeAnchor(Infinity);
     return this.timeline;
   }
 
@@ -95,6 +100,10 @@ class TimelineBuilder {
     const shotZoom = merges ? Math.max(previous.zoom, zoom) : zoom;
     if (!merges) {
       this.easeOut();
+    }
+    this.closeAnchor(atMs);
+    if (source === "auto") {
+      this.openAnchor = { startMs: atMs, actionMs: Infinity };
     }
     this.shot = {
       zoom: shotZoom,
@@ -119,12 +128,16 @@ class TimelineBuilder {
     if (this.shot.source === "auto") {
       this.shot.holdUntilMs = atMs + this.shot.settings.settleMs;
     }
+    if (this.openAnchor) {
+      this.openAnchor.actionMs = Math.min(this.openAnchor.actionMs, atMs);
+    }
   }
 
   private release(atMs: number) {
     if (!this.shot || this.shot.released) return;
     this.shot.holdUntilMs = Math.min(this.shot.holdUntilMs ?? atMs, atMs);
     this.shot.released = true;
+    this.closeAnchor(atMs);
   }
 
   private overlaps(shot: Shot, leadStartMs: number) {
@@ -135,9 +148,21 @@ class TimelineBuilder {
     const shot = this.shot;
     this.shot = null;
     if (!shot || shot.holdUntilMs === null) return;
+    this.closeAnchor(shot.holdUntilMs);
     const endMs = shot.holdUntilMs + easeOutMs(shot.settings);
     pushTween(this.timeline.zoom, shot.holdUntilMs, endMs, 1);
     pushTween(this.timeline.centre, shot.holdUntilMs, endMs, this.home);
+  }
+
+  private closeAnchor(endMs: number) {
+    const anchor = this.openAnchor;
+    this.openAnchor = null;
+    if (!anchor) return;
+    this.timeline.anchors.push({
+      startMs: anchor.startMs,
+      actionMs: Math.min(anchor.actionMs, endMs),
+      endMs,
+    });
   }
 }
 

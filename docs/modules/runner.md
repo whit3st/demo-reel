@@ -15,8 +15,8 @@ Step execution engine for demo-reel. Handles cursor overlay rendering, human-lik
 | `index.ts`          | ~80   | Top-level entry: `runDemo()`, `runSteps()`, `runScenarioForTest()`                                  |
 | `camera.ts`         | ~60   | `CameraRecorder`: logs camera intent during the run, `measureRect()`                                |
 | `camera-events.ts`  | ~15   | `CameraEvent` union, `CameraFrame`, `Rect`                                                          |
-| `camera-shots.ts`   | ~150  | `buildCameraTimeline()`: turns events into zoom/centre/dead-zone tweens                             |
-| `camera-plan.ts`    | ~130  | Pure `planCameraPath()`: events to per-frame `{ zoom, centre }`                                     |
+| `camera-shots.ts`   | ~180  | `buildCameraTimeline()`: turns events into zoom/centre/dead-zone tweens and auto-shot anchors       |
+| `camera-plan.ts`    | ~160  | Pure `planCameraPath()`: events to per-frame `{ zoom, centre }`                                     |
 | `camera-math.ts`    | ~55   | Pure camera arithmetic: `deadZoneOverflow()`, `capPan()`, easing, `zoomForPercent()`                |
 | `cursor.ts`         | ~120  | Cursor overlay DOM injection, `installCursorOverlay()`, `ensureCursorOverlay()`                     |
 | `motion.ts`         | ~180  | Bezier mouse movement, `moveMouseBezier()`, `humanClick()`, `humanScroll()`, `humanMoveToLocator()` |
@@ -104,7 +104,7 @@ Zoom is a camera applied to the video in post-production; the page is never
 touched. The work is split into three stages:
 
 1. **Record** (`camera.ts`, `camera-events.ts`) — during `runDemo`, `CameraRecorder` appends timestamped `CameraEvent`s (`settings`, `pointer`, `engage`, `action`, `release`) with element rects measured by `measureRect()`. Events are stamped with absolute wall-clock time (`Date.now()`, the `CameraRecorder` default clock). `zoom` steps log an `engage` (or a `release` for zoom out); a target that cannot be found fails the step. In `auto` mode each interaction target logs an `engage` too.
-2. **Plan** (`camera-plan.ts`, `camera-shots.ts`, `camera-math.ts`) — `planCameraPath(events, { originMs, durationMs, fps, viewport })` is pure; `originMs` is the recording start (`recordingStartedAt`), so an event's video time is `atMs − recordingStartedAt − trimStartMs`. It returns one `CameraFrame { timeMs, zoom, centre }` per frame (25 fps in production). It eases zoom and centre between shots, pans toward the pointer outside the dead zone with a capped pan speed, and clamps the crop inside the viewport.
+2. **Plan** (`camera-plan.ts`, `camera-shots.ts`, `camera-math.ts`) — `planCameraPath(events, { originMs, durationMs, fps, viewport })` is pure; `originMs` is the recording start (`recordingStartedAt`), so an event's video time is `atMs − recordingStartedAt − trimStartMs`. It returns one `CameraFrame { timeMs, zoom, centre }` per frame (25 fps in production). It eases zoom and centre between shots, holds an auto shot on its target from the engagement until the action lands, pans toward the pointer outside the dead zone with a capped pan speed (in an auto shot only once the pointer is inside the zoomed crop), and clamps the crop inside the viewport.
 3. **Render** (`src/ffmpeg/camera-filter.ts`) — `buildCameraSendcmd` / `buildCameraFilter` turn the frames into an FFmpeg filter, applied in the single final encode. See `docs/modules/ffmpeg.md`.
 
 Camera motion adds no wall-clock time to steps: delays come from the steps

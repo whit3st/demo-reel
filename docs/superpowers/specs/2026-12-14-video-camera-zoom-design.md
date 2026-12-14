@@ -130,6 +130,10 @@ frame, easing). Behaviour:
   at the start of the recording), centring the target rect.
 - While the pointer moves, dead-zone follow with capped per-frame pan; at rest,
   hold the anchor.
+- An auto shot holds the anchor from its engagement until its `action`, and
+  resumes dead-zone follow only once the pointer is inside that shot's zoomed
+  crop, so the frame never swings toward where the pointer started (0.14
+  behaviour). _(User decision, 2026-12-14.)_
 - After `action`, hold `settleMs`, then ease out over `leadMs` (min 200 ms, as
   today) — unless the next engagement targets the same element (chain).
 - The crop window is always clamped inside the frame; zoom 1 means full frame.
