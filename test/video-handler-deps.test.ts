@@ -572,6 +572,7 @@ describe("stopRecording", () => {
       context: contextMock,
       browser: browserMock,
       tempVideoPath: "",
+      captureScale: 1,
     };
     const path = await stopRecording(result);
 
@@ -594,6 +595,7 @@ describe("stopRecording", () => {
       context: contextMock,
       browser: browserMock,
       tempVideoPath: "",
+      captureScale: 1,
     };
     await stopRecording(result, saveFn);
 
@@ -614,6 +616,7 @@ describe("stopRecording", () => {
       context: contextMock,
       browser: browserMock,
       tempVideoPath: "",
+      captureScale: 1,
     };
     await expect(stopRecording(result)).rejects.toThrow("No video was recorded");
   });

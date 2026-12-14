@@ -46,6 +46,11 @@ const probeSize = async (path: string): Promise<string> => {
   return output.trim();
 };
 
+const requirePath = (path: string | null): string => {
+  if (!path) throw new Error("No video was recorded");
+  return path;
+};
+
 const headed = process.env.CAPTURE_SCALE_HEADED === "1";
 
 describe("recording browser capture scale", () => {
@@ -78,7 +83,7 @@ describe("recording browser capture scale", () => {
     expect(session.captureScale).toBe(2);
     expect(metrics).toEqual([1280, 720, 2]);
     expect(matchesWide).toBe(true);
-    expect(await probeSize(videoPath!)).toBe("2560x1440");
+    expect(await probeSize(requirePath(videoPath))).toBe("2560x1440");
   }, 30000);
 
   it("keeps the 1x path for a default config", async () => {
@@ -95,6 +100,6 @@ describe("recording browser capture scale", () => {
 
     expect(session.captureScale).toBe(1);
     expect(metrics).toEqual([1280, 720, 1]);
-    expect(await probeSize(videoPath!)).toBe("1280x720");
+    expect(await probeSize(requirePath(videoPath))).toBe("1280x720");
   }, 30000);
 });

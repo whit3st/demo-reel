@@ -3,7 +3,7 @@ import { demoReelConfigSchema } from "../src/schemas.js";
 import type { DemoReelConfigInput } from "../src/schemas.js";
 import { captureScaleFor } from "../src/browser/capture-scale.js";
 
-const baseConfig = (): DemoReelConfigInput =>
+const baseFields = (): DemoReelConfigInput =>
   ({
     video: { resolution: { width: 1280, height: 720 } },
     cursor: {
@@ -24,8 +24,12 @@ const baseConfig = (): DemoReelConfigInput =>
     },
     typing: { baseDelayMs: 50, spaceDelayMs: 100, punctuationDelayMs: 150, enterDelayMs: 200 },
     timing: { afterGotoDelayMs: 0, endDelayMs: 0 },
-    steps: [{ action: "goto", url: "https://example.com" }],
   }) as DemoReelConfigInput;
+
+const baseConfig = (): DemoReelConfigInput => ({
+  ...baseFields(),
+  steps: [{ action: "goto", url: "https://example.com" }],
+});
 
 const parse = (input: DemoReelConfigInput) => demoReelConfigSchema.parse(input);
 
@@ -41,7 +45,7 @@ describe("captureScaleFor", () => {
   });
 
   it("captures at 2x when a scene enables the camera", () => {
-    const input = baseConfig();
+    const input = baseFields();
     input.scenes = [
       { narration: "one", steps: [{ action: "goto", url: "https://example.com" }] },
       {
@@ -50,12 +54,11 @@ describe("captureScaleFor", () => {
         steps: [{ action: "goto", url: "https://example.com" }],
       },
     ];
-    delete (input as { steps?: unknown }).steps;
     expect(captureScaleFor(parse(input))).toBe(2);
   });
 
   it("captures at 1x when scenes only restate mode off", () => {
-    const input = baseConfig();
+    const input = baseFields();
     input.scenes = [
       {
         narration: "one",
@@ -63,7 +66,6 @@ describe("captureScaleFor", () => {
         steps: [{ action: "goto", url: "https://example.com" }],
       },
     ];
-    delete (input as { steps?: unknown }).steps;
     expect(captureScaleFor(parse(input))).toBe(1);
   });
 

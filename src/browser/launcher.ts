@@ -19,6 +19,7 @@ const DEFAULT_TIMEOUT_MS = 5000;
 export function chromiumLaunchOptions(headed: boolean): {
   headless: boolean;
   executablePath?: string;
+  args?: string[];
 } {
   const executablePath = process.env.DEMO_REEL_EXECUTABLE_PATH;
   return {
@@ -52,13 +53,18 @@ export async function launchRecordingBrowser(
   // recordVideo then pads the unscaled picture with grey. Scale 2 therefore
   // sizes the window and device scale at the browser level, leaves the context
   // viewport null, and fixes the CSS viewport over CDP instead.
+  const launchOptions = chromiumLaunchOptions(headed);
   const browser = await chromium.launch(
     captureScale === 2
       ? {
-          ...chromiumLaunchOptions(headed),
-          args: ["--force-device-scale-factor=2", `--window-size=${width},${height}`],
+          ...launchOptions,
+          args: [
+            ...(launchOptions.args ?? []),
+            "--force-device-scale-factor=2",
+            `--window-size=${width},${height}`,
+          ],
         }
-      : chromiumLaunchOptions(headed),
+      : launchOptions,
   );
   const context = await browser.newContext(
     captureScale === 2
