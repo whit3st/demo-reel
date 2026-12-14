@@ -242,7 +242,7 @@ export const runDemo = async (
         const { mkdirSync } = await import("fs");
         mkdirSync(debugDir, { recursive: true });
         const screenshotPath = `${debugDir}/step-${stepIdx}-failure.png`;
-        await page.screenshot({ path: screenshotPath, fullPage: true });
+        await page.screenshot({ path: screenshotPath, fullPage: true, scale: "css" });
         const url = page.url();
         console.error(`\n✗ Step ${stepIdx} failed: ${(step as Step).action}`);
         console.error(`  URL: ${url}`);
