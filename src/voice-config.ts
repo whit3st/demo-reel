@@ -12,7 +12,7 @@ const speedSchema = z.number().min(0.5).max(2.0).default(1.0).describe("Speech s
 export const piperVoiceConfigSchema = z
   .union([
     // voicePath schema must come first - it has no defaults, so Zod will try it first
-    z.object({
+    z.strictObject({
       provider: z.literal("piper").default("piper").describe("TTS provider (piper = local/free)"),
       voicePath: z
         .string()
@@ -22,7 +22,7 @@ export const piperVoiceConfigSchema = z
       pronunciation: pronunciationSchema,
     }),
     // voice schema has defaults, so it will match if voicePath is not present
-    z.object({
+    z.strictObject({
       provider: z.literal("piper").default("piper").describe("TTS provider (piper = local/free)"),
       voice: z.string().default("nl_NL-mls-medium").describe("Piper voice model name"),
       speed: speedSchema,
@@ -34,7 +34,7 @@ export const piperVoiceConfigSchema = z
 export const chatterboxVoiceConfigSchema = z
   .union([
     // voicePath schema must come first - it has no defaults, so Zod will try it first
-    z.object({
+    z.strictObject({
       provider: z
         .literal("chatterbox")
         .default("chatterbox")
@@ -46,7 +46,7 @@ export const chatterboxVoiceConfigSchema = z
       speed: speedSchema,
       pronunciation: pronunciationSchema,
     }),
-    z.object({
+    z.strictObject({
       provider: z
         .literal("chatterbox")
         .default("chatterbox")
@@ -92,7 +92,7 @@ const chatterboxLanguageSchema = z
 export const chatterboxMultilingualVoiceConfigSchema = z
   .union([
     // voicePath schema must come first - it has no defaults, so Zod will try it first
-    z.object({
+    z.strictObject({
       provider: z
         .literal("chatterbox-multilingual")
         .default("chatterbox-multilingual")
@@ -105,7 +105,7 @@ export const chatterboxMultilingualVoiceConfigSchema = z
       speed: speedSchema,
       pronunciation: pronunciationSchema,
     }),
-    z.object({
+    z.strictObject({
       provider: z
         .literal("chatterbox-multilingual")
         .default("chatterbox-multilingual")
@@ -119,7 +119,7 @@ export const chatterboxMultilingualVoiceConfigSchema = z
   .describe("Chatterbox multilingual voice configuration");
 
 export const openaiVoiceConfigSchema = z
-  .object({
+  .strictObject({
     provider: z.literal("openai").describe("TTS provider (OpenAI cloud voices)"),
     voice: z.string().default("alloy").describe("OpenAI voice name"),
     speed: speedSchema,
@@ -128,7 +128,7 @@ export const openaiVoiceConfigSchema = z
   .describe("OpenAI voice configuration");
 
 export const elevenLabsVoiceConfigSchema = z
-  .object({
+  .strictObject({
     provider: z.literal("elevenlabs").describe("TTS provider (ElevenLabs cloud voices)"),
     voice: z.string().default("21m00Tcm4TlvDq8ikWAM").describe("Curated ElevenLabs voice ID"),
     speed: speedSchema,

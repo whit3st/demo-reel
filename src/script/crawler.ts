@@ -142,8 +142,11 @@ async function extractElement(
  * Crawl a single page and extract all interactive elements.
  */
 export async function crawlPage(page: Page): Promise<CrawledPage> {
-  await page.waitForLoadState("networkidle").catch(() => {
+  await page.waitForLoadState("networkidle").catch((error: unknown) => {
     // Fall back to domcontentloaded if networkidle times out
+    console.warn(
+      `Warning: networkidle wait failed/timed out; falling back: ${error instanceof Error ? error.message : String(error)}`,
+    );
   });
 
   const title = await page.title();

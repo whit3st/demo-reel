@@ -142,7 +142,12 @@ const cursorScript = (cursor: CursorConfig) => {
     try {
       cursorEl.setAttribute("popover", "manual");
       cursorEl.showPopover();
-    } catch {}
+    } catch (error) {
+      /* Popover API unavailable; the z-index cursor element remains as fallback */
+      console.warn(
+        `Warning: Popover API unavailable for cursor overlay; using the z-index fallback: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
 
     // Modal dialogs and open popovers also live in the top layer, stacked by the
     // order they were promoted. Re-promote the cursor above any that opened after
@@ -156,7 +161,12 @@ const cursorScript = (cursor: CursorConfig) => {
           cursorEl.hidePopover();
           cursorEl.showPopover();
         }
-      } catch {}
+      } catch (error) {
+        /* best-effort top-layer re-promotion; leave the cursor as-is on rejection */
+        console.warn(
+          `Warning: failed to re-promote cursor overlay to the top layer; leaving it as-is: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     };
 
     const offset =
@@ -232,6 +242,11 @@ export const ensureCursorOverlay = async (
     try {
       await page.waitForTimeout(200);
       await page.evaluate(cursorScript, resolvedCursor);
-    } catch {}
+    } catch (error) {
+      /* best-effort retry; page may be navigating/closed so overlay is skippable */
+      console.warn(
+        `Warning: failed to install cursor overlay after retry; continuing without it: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 };

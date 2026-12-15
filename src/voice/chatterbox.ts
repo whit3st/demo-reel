@@ -177,7 +177,12 @@ export function shutdownChatterbox(): void {
     try {
       worker.proc.stdin?.write(`${JSON.stringify({ cmd: "shutdown" })}\n`);
       worker.proc.kill();
-    } catch {}
+    } catch (error) {
+      /* best-effort shutdown; worker may already have exited (closed stdin/dead pid) */
+      console.warn(
+        `Warning: failed to shut down Chatterbox ${model} worker: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
     workers.delete(model);
   }
 }
@@ -217,7 +222,11 @@ async function encodeMp3(wavPath: string, speed: number): Promise<Buffer> {
 
   await runFFmpeg(ffmpegPath, args);
   const mp3 = await readFile(mp3Path);
-  await unlink(mp3Path).catch(() => {});
+  await unlink(mp3Path).catch((error: unknown) => {
+    console.warn(
+      `Warning: failed to remove temp file ${mp3Path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
   return mp3;
 }
 
@@ -239,7 +248,11 @@ function createChatterboxProvider(name: string, model: ChatterboxModel): TTSProv
       });
 
       const audio = await encodeMp3(wavPath, options.speed);
-      await unlink(wavPath).catch(() => {});
+      await unlink(wavPath).catch((error: unknown) => {
+        console.warn(
+          `Warning: failed to remove temp file ${wavPath}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
       const durationMs = await measureAudioDuration(audio);
 
       return { audio, durationMs };

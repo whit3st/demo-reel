@@ -247,8 +247,11 @@ export const runDemo = async (
         console.error(`\n✗ Step ${stepIdx} failed: ${(step as Step).action}`);
         console.error(`  URL: ${url}`);
         console.error(`  Screenshot: ${screenshotPath}`);
-      } catch {
+      } catch (error) {
         // Ignore screenshot errors
+        console.warn(
+          `Warning: failed to capture failure screenshot for step ${stepIdx}: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
       throw error;
     }

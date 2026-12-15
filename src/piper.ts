@@ -52,7 +52,12 @@ export async function ensurePiperBinary(): Promise<string> {
   try {
     await stat(binaryPath);
     return binaryPath;
-  } catch {}
+  } catch (error) {
+    /* binary not cached (stat failed); proceed to download it */
+    console.warn(
+      `Warning: Piper binary not cached at ${binaryPath}; proceeding to download it: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 
   await mkdir(PIPER_CACHE_DIR, { recursive: true });
 
@@ -112,7 +117,12 @@ export async function ensurePiperModel(voice: string, voiceDir: string): Promise
     await stat(modelPath);
     await stat(configPath);
     return modelPath;
-  } catch {}
+  } catch (error) {
+    /* model/config not cached (stat failed); proceed to download them */
+    console.warn(
+      `Warning: Piper model/config not cached for voice "${voice}"; proceeding to download them: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 
   const urls = getPiperVoiceUrl(voice);
   if (!urls) {

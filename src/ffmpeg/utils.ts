@@ -111,7 +111,12 @@ export async function getFfmpegPath(): Promise<string> {
       accessSync(candidate);
       return candidate;
     }
-  } catch {}
+  } catch (error) {
+    /* ffmpeg-static unavailable or invalid path; fall back to system ffmpeg */
+    console.warn(
+      `Warning: ffmpeg-static unavailable or invalid; falling back to system ffmpeg: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
   return "ffmpeg";
 }
 
@@ -177,7 +182,11 @@ export async function measureAudioDuration(audioBuffer: Buffer): Promise<number>
   try {
     return await measureMediaDurationMs(tempPath);
   } finally {
-    await unlink(tempPath).catch(() => {});
+    await unlink(tempPath).catch((error: unknown) => {
+      console.warn(
+        `Warning: failed to remove temp file ${tempPath}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
   }
 }
 
@@ -203,8 +212,16 @@ export async function wavToMp3(wavBuffer: Buffer): Promise<Buffer> {
   ]);
 
   const mp3Buffer = await readFile(mp3Path);
-  await unlink(wavPath).catch(() => {});
-  await unlink(mp3Path).catch(() => {});
+  await unlink(wavPath).catch((error: unknown) => {
+    console.warn(
+      `Warning: failed to remove temp file ${wavPath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
+  await unlink(mp3Path).catch((error: unknown) => {
+    console.warn(
+      `Warning: failed to remove temp file ${mp3Path}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
   return mp3Buffer;
 }
 
@@ -264,8 +281,17 @@ export async function concatenateAudio(
   await runFFmpeg(ffmpegPath, args);
   const result = await readFile(outputPath);
 
-  for (const file of inputFiles) await unlink(file).catch(() => {});
-  await unlink(outputPath).catch(() => {});
+  for (const file of inputFiles)
+    await unlink(file).catch((error: unknown) => {
+      console.warn(
+        `Warning: failed to remove temp file ${file}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
+  await unlink(outputPath).catch((error: unknown) => {
+    console.warn(
+      `Warning: failed to remove temp file ${outputPath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
 
   return result;
 }

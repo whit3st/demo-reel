@@ -15,11 +15,20 @@ export class OutputStage implements Stage {
       ctx.finalCoverPath = `${basePath}.png`;
       await copyFile(ctx.tempCoverPath, ctx.finalCoverPath);
       if (ctx.verbose) console.log(`  Cover: ${ctx.finalCoverPath}`);
-      await unlink(ctx.tempCoverPath).catch(() => {});
+      await unlink(ctx.tempCoverPath).catch((error: unknown) => {
+        console.warn(
+          `Warning: failed to remove temp cover file ${ctx.tempCoverPath}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
     }
 
     if (!ctx.sceneTimestamps || ctx.sceneTimestamps.length === 0) {
-      if (ctx.tempVideoPath) await unlink(ctx.tempVideoPath).catch(() => {});
+      if (ctx.tempVideoPath)
+        await unlink(ctx.tempVideoPath).catch((error: unknown) => {
+          console.warn(
+            `Warning: failed to remove temp video file ${ctx.tempVideoPath}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
       return;
     }
 
@@ -54,7 +63,12 @@ export class OutputStage implements Stage {
     if (ctx.tempVideoPath) {
       try {
         await unlink(ctx.tempVideoPath);
-      } catch {}
+      } catch (error) {
+        /* best-effort temp cleanup; file may already be gone */
+        console.warn(
+          `Warning: failed to remove temp video file ${ctx.tempVideoPath}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
     }
   }
 }

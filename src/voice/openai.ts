@@ -31,9 +31,23 @@ interface OpenAIModule {
 export const openaiProvider: TTSProvider = {
   name: "openai",
   generate: async (text, options) => {
-    const openaiModule = (await import("openai")) as unknown as OpenAIModule;
+    const mod: unknown = await import("openai");
+    if (
+      !mod ||
+      typeof mod !== "object" ||
+      !("default" in mod) ||
+      typeof mod.default !== "function"
+    ) {
+      throw new Error(
+        'Invalid "openai" module: expected an object with a callable "default" export',
+      );
+    }
+    const openaiModule = mod as OpenAIModule;
     const OpenAI = openaiModule.default;
     const client = new OpenAI();
+    if (typeof client?.audio?.speech?.create !== "function") {
+      throw new Error('Invalid "openai" client: missing audio.speech.create function');
+    }
 
     const response = await client.audio.speech.create({
       model: "tts-1",

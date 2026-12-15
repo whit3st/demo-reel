@@ -129,7 +129,6 @@ export async function generateScript(options: GenerateOptions): Promise<DemoScri
     console.log("Generating script with Claude...");
   }
 
-  // @ts-ignore — @anthropic-ai/sdk is an optional peer dependency
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic(apiKey ? { apiKey } : undefined);
 
@@ -231,7 +230,6 @@ export async function fixBrokenSteps(
     })
     .join("\n");
 
-  // @ts-ignore — @anthropic-ai/sdk is an optional peer dependency
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const client = new Anthropic(options.apiKey ? { apiKey: options.apiKey } : undefined);
 

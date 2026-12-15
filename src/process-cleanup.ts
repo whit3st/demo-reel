@@ -7,11 +7,14 @@ let shutdownRequested = false;
 /**
  * Register a teardown action for process-level interrupts.
  *
- * The CLI installs the signal handlers once; anything holding a long-lived
- * resource (a browser, a persistent worker) registers here so a Ctrl-C closes
- * it. Returns an unregister function for the normal completion path.
+ * Signal handlers are installed by the registry on first registration, not by
+ * entry points, so library consumers get Ctrl-C cleanup too. Anything holding a
+ * long-lived resource (a browser, a persistent worker) registers here so a
+ * Ctrl-C closes it. Returns an unregister function for the normal completion
+ * path.
  */
 export function registerCleanupTarget(target: CleanupTarget): () => void {
+  installSignalCleanup();
   targets.add(target);
   return () => {
     targets.delete(target);

@@ -9,6 +9,10 @@ import { registerCleanupTarget } from "../process-cleanup.js";
  */
 export function registerSessionCleanup(session: BrowserSession): () => void {
   return registerCleanupTarget(async () => {
-    await closeSession(session).catch(() => {});
+    await closeSession(session).catch((error: unknown) => {
+      console.warn(
+        `Warning: failed to close browser session during cleanup: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
   });
 }

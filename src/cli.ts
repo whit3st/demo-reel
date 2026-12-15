@@ -4,7 +4,6 @@ import { loadConfig, loadScenario, findScenarioFiles } from "./config-loader.js"
 import { runVideoScenario } from "./video-handler.js";
 import { generate } from "./index.js";
 import { needsGeneratedNarration } from "./narration-plan.js";
-import { installSignalCleanup } from "./process-cleanup.js";
 import { access, writeFile } from "fs/promises";
 import { readFileSync } from "fs";
 import { resolve as resolvePath } from "path";
@@ -111,7 +110,17 @@ async function runScenario(
   options: CliOptions,
 ): Promise<void> {
   if (options.dryRun) {
-    await runVideoScenario(loaded.config, loaded.outputPath, loaded.configPath, options);
+    const config = options.outputDir
+      ? { ...loaded.config, outputDir: options.outputDir }
+      : loaded.config;
+    await generate(config, {
+      dryRun: true,
+      verbose: options.verbose,
+      headed: options.headed,
+      silent: options.silent,
+      noCache: options.noCache,
+      outputPath: loaded.outputPath,
+    });
     return;
   }
 
@@ -327,8 +336,6 @@ export async function runCli(): Promise<number> {
     console.error("Run demo-reel --help for usage.");
     return 1;
   }
-
-  installSignalCleanup();
 
   try {
     if (options.help) {

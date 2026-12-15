@@ -65,13 +65,14 @@ describe("process cleanup registry", () => {
 
     const { registerCleanupTarget, installSignalCleanup } =
       await import("../src/process-cleanup.js");
-    const target = vi.fn();
-    registerCleanupTarget(target);
-
     const exit = vi.fn();
     installSignalCleanup({ exit, timeoutMs: 1000 });
     // Idempotent: a second installation must not stack handlers.
     installSignalCleanup({ exit, timeoutMs: 1000 });
+
+    const target = vi.fn();
+    // Registration installs lazily too; it must not replace the injected exit.
+    registerCleanupTarget(target);
 
     expect(sigintHandler).toBeTypeOf("function");
     expect(process.once).toHaveBeenCalledTimes(2);
@@ -79,5 +80,31 @@ describe("process cleanup registry", () => {
     sigintHandler?.();
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(130));
     expect(target).toHaveBeenCalledTimes(1);
+  });
+
+  it("installs signal handlers lazily on first registration", async () => {
+    const { registerCleanupTarget, cleanupTargetCount } = await import("../src/process-cleanup.js");
+    const beforeSigint = process.listeners("SIGINT");
+    const beforeSigterm = process.listeners("SIGTERM");
+
+    const target = vi.fn();
+    const unregister = registerCleanupTarget(target);
+
+    const addedSigint = process.listeners("SIGINT").filter((l) => !beforeSigint.includes(l));
+    const addedSigterm = process.listeners("SIGTERM").filter((l) => !beforeSigterm.includes(l));
+
+    try {
+      expect(cleanupTargetCount()).toBe(1);
+      expect(addedSigint).toHaveLength(1);
+      expect(addedSigterm).toHaveLength(1);
+
+      const unregisterSecond = registerCleanupTarget(vi.fn());
+      expect(process.listeners("SIGINT")).toHaveLength(beforeSigint.length + 1);
+      unregisterSecond();
+    } finally {
+      unregister();
+      for (const listener of addedSigint) process.removeListener("SIGINT", listener);
+      for (const listener of addedSigterm) process.removeListener("SIGTERM", listener);
+    }
   });
 });

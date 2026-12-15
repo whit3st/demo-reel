@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { selectorSchema } from "./selector.js";
 
-export const stepDelaySchema = z.object({
+export const stepDelaySchema = z.strictObject({
   delayBeforeMs: z.number().int().min(0).optional().describe("Delay before step executes in ms"),
   delayAfterMs: z.number().int().min(0).optional().describe("Delay after step completes in ms"),
 });
@@ -13,7 +13,7 @@ export const waitableStepSchema = stepDelaySchema.extend({
     .describe("Wait for selector to be visible before executing the step"),
 });
 
-export const gotoStepSchema = z.object({
+export const gotoStepSchema = z.strictObject({
   action: z.literal("goto").describe("Navigate to URL"),
   url: z.string().url().describe("Target URL"),
   waitUntil: z
@@ -109,7 +109,7 @@ export const zoomStepSchema = stepDelaySchema.extend({
     .describe("Sugar for zooming to percent (in) or back to full view (out)"),
 });
 
-export const waitStepSchema = z.object({
+export const waitStepSchema = z.strictObject({
   action: z.literal("wait").describe("Wait for duration"),
   ms: z.number().int().min(0).describe("Duration to wait in ms"),
 });
@@ -135,13 +135,13 @@ export const coverStepSchema = stepDelaySchema.extend({
     .describe("Additional time to wait after the locator is ready in ms"),
 });
 
-export const confirmStepSchema = z.object({
+export const confirmStepSchema = z.strictObject({
   action: z.literal("confirm").describe("Handle the next browser confirm/dialog"),
   accept: z.boolean().describe("True to accept the dialog, false to dismiss it"),
   timeoutMs: z.number().int().min(0).optional().describe("Timeout in ms (0 = no timeout)"),
 });
 
-export const waitForSelectorStepSchema = z.object({
+export const waitForSelectorStepSchema = z.strictObject({
   action: z.literal("waitFor").describe("Wait for element"),
   kind: z.literal("selector").describe("Wait for selector"),
   selector: selectorSchema.describe("Element to wait for"),
@@ -152,7 +152,7 @@ export const waitForSelectorStepSchema = z.object({
   timeoutMs: z.number().int().min(0).optional().describe("Timeout in ms (0 = no timeout)"),
 });
 
-export const waitForURLStepSchema = z.object({
+export const waitForURLStepSchema = z.strictObject({
   action: z.literal("waitFor").describe("Wait for URL"),
   kind: z.literal("url").describe("Wait for URL pattern"),
   url: z.union([z.string().url(), z.instanceof(RegExp)]).describe("URL pattern or regex to match"),
@@ -163,7 +163,7 @@ export const waitForURLStepSchema = z.object({
   timeoutMs: z.number().int().min(0).optional().describe("Timeout in ms (0 = no timeout)"),
 });
 
-export const waitForLoadStateStepSchema = z.object({
+export const waitForLoadStateStepSchema = z.strictObject({
   action: z.literal("waitFor").describe("Wait for load state"),
   kind: z.literal("loadState").describe("Wait for page load state"),
   state: z
@@ -173,21 +173,21 @@ export const waitForLoadStateStepSchema = z.object({
   timeoutMs: z.number().int().min(0).optional().describe("Timeout in ms (0 = no timeout)"),
 });
 
-export const waitForRequestStepSchema = z.object({
+export const waitForRequestStepSchema = z.strictObject({
   action: z.literal("waitFor").describe("Wait for network request"),
   kind: z.literal("request").describe("Wait for request"),
   url: z.union([z.string().min(1), z.instanceof(RegExp)]).describe("URL pattern or regex to match"),
   timeoutMs: z.number().int().min(0).optional().describe("Timeout in ms (0 = no timeout)"),
 });
 
-export const waitForResponseStepSchema = z.object({
+export const waitForResponseStepSchema = z.strictObject({
   action: z.literal("waitFor").describe("Wait for network response"),
   kind: z.literal("response").describe("Wait for response"),
   url: z.union([z.string().min(1), z.instanceof(RegExp)]).describe("URL pattern or regex to match"),
   timeoutMs: z.number().int().min(0).optional().describe("Timeout in ms (0 = no timeout)"),
 });
 
-export const waitForFunctionStepSchema = z.object({
+export const waitForFunctionStepSchema = z.strictObject({
   action: z.literal("waitFor").describe("Wait for function"),
   kind: z.literal("function").describe("Wait for JS function to return truthy"),
   expression: z.string().min(1).describe("JavaScript expression to evaluate"),

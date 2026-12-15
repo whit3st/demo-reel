@@ -112,25 +112,29 @@ Lean would be wrong for a persisted status/eligibility matrix later.
 Two engines are still live:
 
 - `generate()` → `runPipeline()` is used for voice/narration runs, programmatic
-  callers, and `--silent`.
-- `runVideoScenario()` in `video-handler.ts` is used for CLI `--dry-run` and
-  for runs without generated narration.
+  callers, `--silent`, and CLI `--dry-run` (converged: a dry run now predicts
+  narration fit instead of skipping TTS/sync on the legacy path).
+- `runVideoScenario()` in `video-handler.ts` is used for non-dry CLI runs
+  without generated narration. Converging this remaining path still needs
+  product sign-off (see table).
 
 They duplicate auth/pre-steps/recording/post-steps orchestration. Converging
 on the pipeline would delete ~220 lines, but the deltas are product-visible:
 
-| Area                    | Legacy (`runVideoScenario`)               | Pipeline                                                       |
-| ----------------------- | ----------------------------------------- | -------------------------------------------------------------- |
-| CLI `--dry-run`         | Strips delays, narration sync off, no TTS | Runs TTS + sync on purpose so a dry run predicts narration fit |
-| `video.span` trimming   | Ignored                                   | Honoured (pre-roll/tail trimmed)                               |
-| Post-steps on failure   | Runs as cleanup                           | Not run after a pipeline throw                                 |
-| Subtitle/metadata clock | Step clock                                | Rescaled video clock                                           |
-| Log line                | Includes duration                         | `✓ Video created → path`                                       |
+| Area                    | Legacy (`runVideoScenario`)               | Pipeline                                                                             |
+| ----------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| CLI `--dry-run`         | Strips delays, narration sync off, no TTS | Runs TTS + sync on purpose so a dry run predicts narration fit                       |
+| `video.span` trimming   | Ignored                                   | Honoured (pre-roll/tail trimmed)                                                     |
+| Post-steps on failure   | Runs as cleanup                           | Runs as cleanup (teardown phase, guaranteed by the orchestrator; primary error wins) |
+| Subtitle/metadata clock | Step clock                                | Rescaled video clock                                                                 |
+| Log line                | Includes duration                         | `✓ Video created → path`                                                             |
 
 Recommendation: route CLI non-dry runs through `generate({ outputPath })`
-first (preserving the output-path fix above), then decide separately whether
-`--dry-run` should keep its cheap path or adopt pipeline semantics. That
-requires product sign-off; it was not changed here.
+first (preserving the output-path fix above). The `--dry-run` half of this
+decision has been taken and implemented (pipeline semantics adopted, so a dry
+run predicts narration fit); converging the remaining non-dry legacy path
+still requires product sign-off on the `video.span` and subtitle-clock deltas
+above.
 
 ### Other deferred items
 

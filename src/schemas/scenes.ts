@@ -39,7 +39,7 @@ export type AtMostOneCover<T> =
     ? unknown
     : { readonly __demoReelOnlyOneCoverAction: unique symbol };
 
-export const legacySceneInputSchema = z.object({
+export const legacySceneInputSchema = z.strictObject({
   narration: z.string().describe("Voiceover narration text for this scene"),
   stepIndex: z.number().int().min(0).describe("Index of the first step in this scene"),
   isIntro: z.boolean().optional().describe("Whether this scene is the intro/context scene"),
@@ -48,7 +48,7 @@ export const legacySceneInputSchema = z.object({
     .describe("Camera overrides applied while this scene plays, merged over video.zoom"),
 });
 
-export const sceneOwnedSceneInputSchema = z.object({
+export const sceneOwnedSceneInputSchema = z.strictObject({
   narration: z.string().describe("Voiceover narration text for this scene"),
   steps: z.array(stepSchema).min(1).describe("Steps belonging to this scene"),
   isIntro: z.boolean().optional().describe("Whether this scene is the intro/context scene"),
@@ -58,7 +58,7 @@ export const sceneOwnedSceneInputSchema = z.object({
 });
 
 export const demoReelConfigInputSchema = z
-  .object({
+  .strictObject({
     video: videoConfigSchema.describe("Video recording settings"),
     cursor: cursorPresetOrConfigSchema.describe(
       "Cursor preset name or custom cursor configuration",

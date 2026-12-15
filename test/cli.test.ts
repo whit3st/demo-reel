@@ -458,6 +458,23 @@ describe("cli", () => {
     );
   });
 
+  it("routes dry runs through generate, not the legacy recorder", async () => {
+    process.argv = ["node", "cli", "demo", "--dry-run"];
+
+    const { runCli } = await import("../src/cli.js");
+
+    await expect(runCli()).resolves.toBe(0);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        dryRun: true,
+        outputPath: "/tmp/output/demo.webm",
+      }),
+    );
+    expect(runVideoScenario).not.toHaveBeenCalled();
+  });
+
   it("reports the package version in help", async () => {
     const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf-8")) as {
       version: string;
