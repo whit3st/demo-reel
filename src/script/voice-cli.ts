@@ -39,8 +39,11 @@ async function loadProductConfig(scriptPath: string): Promise<VoiceConfigOverrid
       if (config.voice) {
         return config.voice;
       }
-    } catch {
+    } catch (error) {
       // No config here, keep walking up
+      console.warn(
+        `Warning: failed to load config from ${configPath}; keeping walking up: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     const parent = dirname(dir);
     if (parent === dir) break;

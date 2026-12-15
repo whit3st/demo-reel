@@ -97,7 +97,11 @@ export class RecordingStage implements Stage {
         };
       }
     } catch (error) {
-      await ctx.browserPool.release(session).catch(() => {});
+      await ctx.browserPool.release(session).catch((cleanupError: unknown) => {
+        console.warn(
+          `Warning: failed to release browser session after recording error: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+        );
+      });
       throw error;
     }
   }

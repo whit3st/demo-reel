@@ -21,7 +21,11 @@ export class BrowserPool {
       // A signal arrived while the launch was in flight. Closing here (rather
       // than registering a target after the drain already decided its set)
       // keeps the browser from outliving the interrupt.
-      await closeSession(session).catch(() => {});
+      await closeSession(session).catch((error: unknown) => {
+        console.warn(
+          `Warning: failed to close browser session after aborted acquisition: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
       throw new Error("Browser acquisition aborted: process is shutting down");
     }
     this.sessions.push(session);
@@ -49,8 +53,11 @@ export class BrowserPool {
     for (const session of sessions) {
       try {
         await closeSession(session);
-      } catch {
+      } catch (error) {
         /* best-effort bulk close; keep cleaning up the remaining sessions */
+        console.warn(
+          `Warning: failed to close browser session during releaseAll; continuing with the remaining sessions: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
     for (const session of sessions) {

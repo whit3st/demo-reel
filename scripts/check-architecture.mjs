@@ -153,14 +153,29 @@ for (const file of sourceFiles) {
   );
 }
 
-// 8. Empty catches hide failures. If swallowing is correct, say why inside the
-//    catch block so the intent is reviewable rather than assumed.
+// 8. Silent catches hide failures. A comment alone is still silent
+//    suppression: log the error with console.warn (and context) before
+//    swallowing it and continuing with the fallback. This bans statement
+//    catches whose body is only whitespace/comments (with or without a
+//    binding) and promise handlers with empty/comment-only bodies.
+const silentCatchDetail =
+  "a comment alone is still silent suppression; log the error with console.warn + context before swallowing";
+const commentOnlyBody = String.raw`(?:\s|\/\/[^\n]*|\/\*[\s\S]*?\*\/)*`;
 for (const file of sourceFiles) {
   failMatches(
     file,
-    /catch\s*\{\s*\}/g,
+    new RegExp(String.raw`\bcatch\s*(?:\([^)]*\)\s*)?\{${commentOnlyBody}\}`, "g"),
     "no-empty-catch",
-    "an empty catch must say why swallowing is correct (comment inside the catch block)",
+    silentCatchDetail,
+  );
+  failMatches(
+    file,
+    new RegExp(
+      String.raw`\.catch\s*\(\s*(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>\s*\{${commentOnlyBody}\}\s*\)`,
+      "g",
+    ),
+    "no-empty-catch",
+    silentCatchDetail,
   );
 }
 

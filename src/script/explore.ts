@@ -222,7 +222,11 @@ async function main() {
     await page.fill("#username", username);
     await page.fill("#password", password);
     await page.click(".btn-primary");
-    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForLoadState("networkidle").catch((error: unknown) => {
+      console.error(
+        `Warning: networkidle wait failed/timed out after login; exploration continues: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
     console.error(`Logged in → ${page.url()}`);
 
     // Now navigate to the target URL by clicking through
@@ -234,14 +238,22 @@ async function main() {
       const exists = (await tenantLink.count()) > 0;
       if (exists) {
         await tenantLink.click();
-        await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+        await page.waitForLoadState("networkidle", { timeout: 5000 }).catch((error: unknown) => {
+          console.error(
+            `Warning: networkidle wait failed/timed out after navigating to tenant link; exploration continues: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
         await page.waitForTimeout(500);
         console.error(`Navigated → ${page.url()}`);
       }
     }
   } else {
     await page.goto(baseUrl);
-    await page.waitForLoadState("networkidle").catch(() => {});
+    await page.waitForLoadState("networkidle").catch((error: unknown) => {
+      console.error(
+        `Warning: networkidle wait failed/timed out after navigating to ${baseUrl}; exploration continues: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
   }
 
   const pages: PageInfo[] = [];
@@ -280,7 +292,11 @@ async function main() {
       // Click the link in the UI (not goto) to maintain SPA state
       const linkEl = page.locator(`a[href="${link.href}"]`).first();
       await linkEl.click();
-      await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 5000 }).catch((error: unknown) => {
+        console.error(
+          `Warning: networkidle wait failed/timed out after navigating to ${link.href}; exploration continues: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
       await page.waitForTimeout(500); // Let SPA render
 
       // Check we're not on an error page
@@ -291,7 +307,11 @@ async function main() {
         console.error(`  Skipped: ${link.href} (error page)`);
         // Go back
         await page.goBack();
-        await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+        await page.waitForLoadState("networkidle", { timeout: 5000 }).catch((error: unknown) => {
+          console.error(
+            `Warning: networkidle wait failed/timed out after going back from ${link.href}; exploration continues: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
         continue;
       }
 
@@ -310,7 +330,11 @@ async function main() {
     try {
       const linkEl = page.locator(`a[href="${newTemplateLink.href}"]`).first();
       await linkEl.click();
-      await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+      await page.waitForLoadState("networkidle", { timeout: 5000 }).catch((error: unknown) => {
+        console.error(
+          `Warning: networkidle wait failed/timed out after navigating to ${newTemplateLink.href}; exploration continues: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
       await page.waitForTimeout(500);
 
       console.error(`Exploring: ${newTemplateLink.href} (New Template)`);

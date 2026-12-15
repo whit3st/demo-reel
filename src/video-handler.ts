@@ -197,8 +197,16 @@ export async function startRecording(
 async function closeVideoResult(result: VideoResult): Promise<void> {
   result.unregisterCleanup?.();
   result.unregisterCleanup = undefined;
-  await result.context.close().catch(() => {});
-  await result.browser.close().catch(() => {});
+  await result.context.close().catch((error: unknown) => {
+    console.warn(
+      `Warning: failed to close browser context: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
+  await result.browser.close().catch((error: unknown) => {
+    console.warn(
+      `Warning: failed to close browser: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  });
 }
 
 export async function stopRecording(
@@ -749,8 +757,11 @@ export async function runVideoScenario(
             verbose,
             label: "post",
           });
-        } catch {
+        } catch (error) {
           // Ignore post-step errors during error cleanup
+          console.warn(
+            `Warning: post-steps failed during error cleanup: ${error instanceof Error ? error.message : String(error)}`,
+          );
         }
       }
 
@@ -893,9 +904,17 @@ export async function runVideoScenario(
     try {
       await unlink(tempVideoPath);
       if (coverCaptured) await unlink(coverPath);
-      await rmdir(join(process.cwd(), ".demo-reel-temp")).catch(() => {});
-    } catch {
+      const tempDir = join(process.cwd(), ".demo-reel-temp");
+      await rmdir(tempDir).catch((error: unknown) => {
+        console.warn(
+          `Warning: failed to remove temp directory ${tempDir}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+    } catch (error) {
       // Ignore cleanup errors
+      console.warn(
+        `Warning: failed to clean up temp video files: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
 
     for (const warning of warnings) {
@@ -983,8 +1002,11 @@ export async function runVideoScenario(
         } finally {
           await closeVideoResult(postBrowser);
         }
-      } catch {
+      } catch (error) {
         // Ignore post-step errors during error cleanup
+        console.warn(
+          `Warning: post-steps failed during error cleanup: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
 

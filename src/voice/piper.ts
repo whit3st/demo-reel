@@ -9,8 +9,11 @@ import { wavToMp3, measureAudioDuration } from "../ffmpeg/utils.js";
 async function findPiperBinary(): Promise<string> {
   try {
     return await ensurePiperBinary();
-  } catch {
+  } catch (error) {
     /* best-effort local binary download; fall through to PATH probes */
+    console.warn(
+      `Warning: failed to ensure local Piper binary; falling back to PATH probes: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 
   for (const name of ["piper", "piper-tts"]) {
@@ -25,8 +28,11 @@ async function findPiperBinary(): Promise<string> {
         proc.on("error", reject);
       });
       if (result) return result;
-    } catch {
+    } catch (error) {
       /* candidate name not on PATH; try the next candidate */
+      console.warn(
+        `Warning: Piper candidate "${name}" not found on PATH; trying the next candidate: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
   throw new Error("Piper not found. Install with: pip install piper-tts");
@@ -100,7 +106,11 @@ export const piperProvider: TTSProvider = {
     });
 
     const wavBuffer = await readFile(wavPath);
-    await unlink(wavPath).catch(() => {});
+    await unlink(wavPath).catch((error: unknown) => {
+      console.warn(
+        `Warning: failed to remove temp file ${wavPath}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    });
 
     const audio = await wavToMp3(wavBuffer);
     const durationMs = await measureAudioDuration(audio);

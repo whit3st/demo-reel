@@ -70,8 +70,11 @@ export async function saveSession(
 export function resolveSessionBaseDir(configPath: string): string {
   try {
     if (statSync(configPath).isDirectory()) return configPath;
-  } catch {
+  } catch (error) {
     // Does not exist yet: treat it as a file path and use its parent.
+    console.warn(
+      `Warning: failed to stat ${configPath}; treating it as a file path and using its parent: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
   return dirname(configPath);
 }
@@ -87,8 +90,11 @@ export async function clearSession(
 
   try {
     await unlink(filePath);
-  } catch {
+  } catch (error) {
     // File doesn't exist, ignore
+    console.warn(
+      `Warning: failed to remove session file ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 
@@ -113,11 +119,18 @@ export async function clearBrowserSession(context: BrowserContext, page?: Page):
         try {
           localStorage.clear();
           sessionStorage.clear();
-        } catch {
+        } catch (error) {
           // Storage can be blocked; cookies are the part that matters here.
+          console.warn(
+            `Warning: failed to clear page storage: ${error instanceof Error ? error.message : String(error)}`,
+          );
         }
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        console.warn(
+          `Warning: failed to clear page storage: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
   }
 }
 
@@ -166,8 +179,11 @@ export async function captureLocalStorage(
       if (Object.keys(storage).length > 0) {
         localStorageData[domain] = storage;
       }
-    } catch {
+    } catch (error) {
       // Page might be closed or unreachable
+      console.warn(
+        `Warning: failed to capture localStorage from ${domain}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -231,9 +247,12 @@ export async function restoreLocalStorage(
       for (const [key, value] of Object.entries(entries)) {
         localStorage.setItem(key, value);
       }
-    } catch {
+    } catch (error) {
       // Opaque origins (data:, sandboxed frames) throw on storage access. A
       // document the demo never asked for must not abort the run.
+      console.warn(
+        `Warning: failed to restore localStorage in page: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   };
 
@@ -247,8 +266,11 @@ export async function restoreLocalStorage(
   for (const page of context.pages()) {
     try {
       await page.evaluate(apply, arg);
-    } catch {
+    } catch (error) {
       // Closed, crashed, or on an origin that refuses storage.
+      console.warn(
+        `Warning: failed to restore localStorage on a page: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 }
@@ -451,8 +473,11 @@ export async function loadCookies(
       await context.addCookies(cookies);
       return true;
     }
-  } catch {
+  } catch (error) {
     // File doesn't exist or is invalid - no cookies to restore
+    console.warn(
+      `Warning: failed to restore cookies from ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 
   return false;
@@ -490,7 +515,10 @@ export async function clearCookies(
 
   try {
     await writeFile(filePath, "[]");
-  } catch {
+  } catch (error) {
     // Ignore errors
+    console.warn(
+      `Warning: failed to clear cookies file ${filePath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }

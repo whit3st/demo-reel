@@ -51,7 +51,11 @@ export async function setCache(key: string, audio: Buffer): Promise<void> {
   try {
     await rename(tmpPath, finalPath);
   } catch (error) {
-    await unlink(tmpPath).catch(() => {});
+    await unlink(tmpPath).catch((cleanupError: unknown) => {
+      console.warn(
+        `Warning: failed to remove temp cache file ${tmpPath}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+      );
+    });
     throw error;
   }
 }

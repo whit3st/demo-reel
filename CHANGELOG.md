@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The architecture ratchet (`scripts/check-architecture.mjs`, enforced in CI) now also forbids suppression comments (`@ts-ignore` and friends), `as unknown as` double casts, empty `catch` blocks without a stated reason, `ffprobe` references, non-strict config schemas, and `process.env` reads outside the allowlisted boundary modules.
+- The architecture ratchet (`scripts/check-architecture.mjs`, enforced in CI) now also forbids suppression comments (`@ts-ignore` and friends), `as unknown as` double casts, silent catches (empty, comment-only, or empty promise handlers that swallow an error without logging it), `ffprobe` references, non-strict config schemas, and `process.env` reads outside the allowlisted boundary modules.
 
 ### Changed
 
@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Errors previously swallowed silently (cleanup, browser close, temp-file removal, cursor injection, network-idle waits) are now logged with context before the existing fallback continues.
 - Pipeline cleanup steps (`postSteps`/`cleanup`) now run even when an earlier stage fails; teardown is a guaranteed pipeline phase instead of the last stage in a fail-fast list, and a teardown failure no longer masks the original error.
 - Signal cleanup is installed by the cleanup registry on first resource registration instead of only by the CLI, so programmatic `generate()` callers also get browsers closed on Ctrl-C.
 - The voice cache key now hashes the pronunciation-transformed text actually sent to the provider and fingerprints file-backed voice inputs, so editing `voice.pronunciation` or replacing a reference clip/model file no longer replays stale cached audio. Cache writes are atomic (temp file + rename), so an interrupted write cannot leave a truncated clip that looks valid.

@@ -288,7 +288,11 @@ export class TrackCommand implements Command {
     const stdin = process.stdin;
     if (!stdin.isTTY) {
       ctx.console.error("Error: track command requires an interactive terminal");
-      await browser.close().catch(() => {});
+      await browser.close().catch((error: unknown) => {
+        ctx.console.error(
+          `Error: failed to close browser: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
       return 1;
     }
 
@@ -360,7 +364,11 @@ export class TrackCommand implements Command {
           await ctx.fs.writeFile(outputPath, JSON.stringify(trackData, null, 2), "utf-8");
           ctx.console.log(`Track written: ${outputPath}`);
 
-          await browser.close().catch(() => {});
+          await browser.close().catch((error: unknown) => {
+            ctx.console.error(
+              `Error: failed to close browser: ${error instanceof Error ? error.message : String(error)}`,
+            );
+          });
           resolve(0);
         }
       });
