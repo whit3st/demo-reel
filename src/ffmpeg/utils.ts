@@ -435,15 +435,14 @@ export function buildFfmpegArgs(
   const mix = placements.length > 0 ? placementMix(audio, placements) : trackMix(audio);
 
   // `-ss` goes before `-i` so the decoder seeks rather than decoding and
-  // discarding everything up to the cut. `-t` is an output option and bounds
-  // the result; the audio inputs that follow are unaffected by either, which is
-  // what we want — narration is already placed relative to the trimmed start.
+  // discarding everything up to the cut. `-t` must follow every input: ffmpeg
+  // binds an option to the next file named, so only there does it bound the
+  // output. Narration is already placed relative to the trimmed start.
   const args: string[] = [
     "-y",
     ...(trim ? ["-ss", toSeconds(trim.startMs)] : []),
     "-i",
     videoPath,
-    ...(trim ? ["-t", toSeconds(trim.durationMs)] : []),
     ...mix.inputs.flatMap((input) => ["-i", input]),
   ];
 
@@ -474,6 +473,7 @@ export function buildFfmpegArgs(
     "192k",
     "-movflags",
     "+faststart",
+    ...(trim ? ["-t", toSeconds(trim.durationMs)] : []),
     outputPath,
   );
 

@@ -120,6 +120,7 @@ describe("video.span", () => {
       expect(ssIndex).toBeLessThan(inputIndex);
       expect(args[ssIndex + 1]).toBe("3.9");
       expect(args[args.indexOf("-t") + 1]).toBe("88");
+      expect(args.indexOf("-t")).toBeGreaterThan(args.lastIndexOf("-i"));
     });
 
     it("leaves the arguments alone when nothing is trimmed", () => {
