@@ -4,7 +4,6 @@ import {
   deadZoneOverflow,
   easeInOutCubicAt,
   interpolate,
-  visualToLocal,
   zoomForPercent,
 } from "../src/runner/camera-math.js";
 
@@ -88,11 +87,5 @@ describe("zoom conversions", () => {
     expect(zoomForPercent(150)).toBe(1.5);
     expect(zoomForPercent(100)).toBe(1);
     expect(zoomForPercent(40)).toBe(1);
-  });
-
-  it("converts visual pixels to zoomed-local space", () => {
-    expect(visualToLocal(500, 2)).toBe(250);
-    expect(visualToLocal(120, 1)).toBe(120);
-    expect(visualToLocal(90, 0)).toBe(90); // never divides by zero
   });
 });

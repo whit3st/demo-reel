@@ -36,7 +36,7 @@ export class AudioMixStage implements Stage {
       ctx.configPath,
       ctx.sceneTimestamps ?? [],
       ctx.config.timing.narrationSyncMode ?? "auto",
-      { timeline: ctx.recordingTimeline, span: ctx.config.video.span },
+      { timeline: ctx.recordingTimeline, span: ctx.config.video.span, camera: ctx.cameraTrack },
     );
 
     ctx.finalVideoPath = result.finalPath;

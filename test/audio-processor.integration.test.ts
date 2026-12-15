@@ -275,4 +275,59 @@ describeWithFfmpeg("mergeAudioVideo (integration)", () => {
     },
     FFMPEG_TEST_TIMEOUT,
   );
+
+  it(
+    "bounds the narrated output to the trimmed duration",
+    async () => {
+      const ffmpegPath = ffmpegPathOrNull!;
+      const dir = await mkdtemp(join(tmpdir(), "demo-reel-audio-trim-"));
+
+      try {
+        const videoPath = join(dir, "video.mp4");
+        const clipPath = join(dir, "clip.wav");
+
+        await runCommand(ffmpegPath, [
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "color=c=black:s=320x180:r=30:d=5",
+          "-c:v",
+          "libx264",
+          "-pix_fmt",
+          "yuv420p",
+          videoPath,
+        ]);
+        await runCommand(ffmpegPath, [
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "sine=frequency=440:duration=1:sample_rate=48000",
+          clipPath,
+        ]);
+
+        const finalPath = await mergeAudioVideo({
+          videoPath,
+          outputPath: join(dir, "final.webm"),
+          audio: {
+            narrationPlacements: [
+              { sceneIndex: 0, narration: "trimmed", clipPath, startMs: 200, endMs: 1200 },
+            ],
+          },
+          trim: { startMs: 1000, durationMs: 2000 },
+        });
+
+        const probe = await runCommand(ffmpegPath, ["-i", finalPath, "-f", "null", "-"]);
+        const match = probe.match(/Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/);
+        expect(match).not.toBeNull();
+        const [, hours, minutes, seconds] = match ?? [];
+        const durationS = Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+        expect(durationS).toBeCloseTo(2, 1);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    FFMPEG_TEST_TIMEOUT,
+  );
 });

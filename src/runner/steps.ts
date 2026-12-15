@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import type { Locator, Page } from "playwright";
 import type {
   CursorConfig,
   DemoReelConfig,
@@ -8,52 +8,48 @@ import type {
 } from "../schemas.js";
 import type { RandomSource } from "../random.js";
 import type { Point, MouseState } from "./types.js";
-import { resolveLocator } from "./selectors.js";
+import { resolveLocator, selectorKey } from "./selectors.js";
 import { ensureCursorOverlay } from "./cursor.js";
-import { CameraController, ensureCameraOverlay } from "./camera.js";
+import { type CameraRecorder, measureRect } from "./camera.js";
+import type { Rect } from "./camera-events.js";
 import { humanType } from "./typing.js";
 import { humanClick, humanMoveToLocator, humanScroll, moveMouseBezier } from "./motion.js";
 import { runAssertion } from "./assertions.js";
-import { prepareLocator, getLocatorCenter } from "./utils.js";
+import { clamp, prepareLocator, getLocatorCenter } from "./utils.js";
 import { handleDialogForConfirmStep, getLegacyWaitTarget } from "./step-simple.js";
 
-/**
- * Auto-camera plumbing threaded through the complex runner. `nextStep` is
- * what makes engagements chain-aware: back-to-back actions on the same target
- * hold one continuous shot instead of bouncing in and out per step.
- */
 export interface CameraRunContext {
-  camera: CameraController;
-  nextStep?: Step;
+  camera: CameraRecorder;
 }
 
-const AUTO_TARGET_ACTIONS = new Set(["click", "hover", "type", "fill", "press", "select", "check"]);
+type ZoomStep = Extract<Step, { action: "zoom" }>;
 
-const sameSelector = (a?: SelectorConfig, b?: SelectorConfig) =>
-  Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
+const isZoomOut = (step: ZoomStep) =>
+  step.direction === "out" || (step.percent !== undefined && step.percent <= 100 && !step.target);
 
-export const chainsToNextTarget = (
-  cameraCtx: CameraRunContext | undefined,
-  selector: SelectorConfig | undefined,
-): boolean => {
-  const next = cameraCtx?.nextStep;
-  if (!next || !AUTO_TARGET_ACTIONS.has(next.action)) {
-    return false;
+const logZoomStep = async (page: Page, camera: CameraRecorder, step: ZoomStep) => {
+  if (isZoomOut(step)) {
+    camera.release();
+    return;
   }
-  return sameSelector(selector, (next as { selector?: SelectorConfig }).selector);
+  const rect = step.target ? await measureRect(resolveLocator(page, step.target)) : null;
+  const percent = step.percent === undefined ? undefined : clamp(step.percent, 100, 200);
+  camera.engage(rect, "step", {
+    percent,
+    target: step.target ? selectorKey(step.target) : null,
+  });
 };
 
-/**
- * Wraps a pointer-motion segment so the camera stands down while it runs:
- * gesture endpoints were computed from element positions before the motion
- * began, and panning mid-flight would move content out from under those
- * coordinates. With an anchor engaged the page side tracks the anchor
- * instead, which holds the endpoint valid by definition.
- */
-const runPointerGesture = <T>(
-  camera: CameraController | undefined,
-  run: () => Promise<T>,
-): Promise<T> => (camera ? camera.runGesture(run) : run());
+const frameTarget = async (
+  camera: CameraRecorder | undefined,
+  target: Locator,
+  selector: SelectorConfig,
+): Promise<Rect | null> => {
+  if (!camera?.framing) return null;
+  const rect = await measureRect(target);
+  if (camera.auto) camera.engage(rect, "auto", { target: selectorKey(selector) });
+  return rect;
+};
 
 const applyStepDelay = async (page: Page, delayMs?: number) => {
   if (typeof delayMs === "number" && delayMs > 0) {
@@ -122,20 +118,12 @@ export const runStep = async (
   if (step.action === "goto") {
     await page.goto(step.url, step.waitUntil ? { waitUntil: step.waitUntil } : undefined);
     await ensureCursorOverlay(page, resolvedCursor);
-    // A navigation gives the page a fresh document: the init script re-registers
-    // the camera with stale settings, so re-sync the live ones immediately.
-    if (cameraCtx) {
-      await cameraCtx.camera.ensureInstalled();
-    }
     return applyStartDelayIfNeeded(page, config.timing, startDelayApplied);
   }
 
   if (step.action === "zoom") {
-    // Explicit zoom steps are author instructions and run under every mode —
-    // `video.zoom.mode` gates the AUTO camera, not manual camera work.
-    const camera = cameraCtx?.camera ?? (await ensureCameraOverlay(page, config.video.zoom));
     await applyStepDelay(page, step.delayBeforeMs);
-    await camera.applyZoomStep(step);
+    if (cameraCtx) await logZoomStep(page, cameraCtx.camera, step);
     await applyStepDelay(page, step.delayAfterMs);
     return startDelayApplied;
   }
@@ -182,9 +170,6 @@ export const runStep = async (
         ...(typeof step.timeoutMs === "number" ? { timeout: step.timeoutMs } : {}),
       });
       await ensureCursorOverlay(page, resolvedCursor);
-      if (cameraCtx) {
-        await cameraCtx.camera.ensureInstalled();
-      }
       return startDelayApplied;
     }
 
@@ -194,9 +179,6 @@ export const runStep = async (
         typeof step.timeoutMs === "number" ? { timeout: step.timeoutMs } : undefined,
       );
       await ensureCursorOverlay(page, resolvedCursor);
-      if (cameraCtx) {
-        await cameraCtx.camera.ensureInstalled();
-      }
       return startDelayApplied;
     }
 
@@ -238,13 +220,9 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const engaged = camera?.auto ? await camera.maybeEngage(target) : false;
-    await runPointerGesture(camera, () =>
-      humanClick(page, target, state, config.motion, cursorStart, rng),
-    );
-    if (engaged && camera) {
-      await camera.settle(chainsToNextTarget(cameraCtx, step.selector));
-    }
+    const rect = await frameTarget(camera, target, step.selector);
+    await humanClick(page, target, state, config.motion, cursorStart, rng);
+    camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }
@@ -255,13 +233,9 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const engaged = camera?.auto ? await camera.maybeEngage(target) : false;
-    await runPointerGesture(camera, () =>
-      humanMoveToLocator(page, target, state, config.motion, cursorStart, rng),
-    );
-    if (engaged && camera) {
-      await camera.settle(chainsToNextTarget(cameraCtx, step.selector));
-    }
+    const rect = await frameTarget(camera, target, step.selector);
+    await humanMoveToLocator(page, target, state, config.motion, cursorStart, rng);
+    camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }
@@ -272,17 +246,13 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const engaged = camera?.auto ? await camera.maybeEngage(target) : false;
-    await runPointerGesture(camera, () =>
-      humanClick(page, target, state, config.motion, cursorStart, rng),
-    );
+    const rect = await frameTarget(camera, target, step.selector);
+    await humanClick(page, target, state, config.motion, cursorStart, rng);
     if (step.clear) {
       await target.fill("");
     }
     await humanType(page, step.text, config.typing, step.delayMs, rng);
-    if (engaged && camera) {
-      await camera.settle(chainsToNextTarget(cameraCtx, step.selector));
-    }
+    camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }
@@ -298,14 +268,10 @@ export const runStep = async (
     // time and colour inputs are segmented: a click lands on whichever segment
     // is under the pointer and typed digits fill that one, so keystroke entry
     // cannot reliably set them at all.
-    const engaged = camera?.auto ? await camera.maybeEngage(target) : false;
-    await runPointerGesture(camera, () =>
-      humanMoveToLocator(page, target, state, config.motion, cursorStart, rng),
-    );
+    const rect = await frameTarget(camera, target, step.selector);
+    await humanMoveToLocator(page, target, state, config.motion, cursorStart, rng);
     await target.fill(step.value);
-    if (engaged && camera) {
-      await camera.settle(chainsToNextTarget(cameraCtx, step.selector));
-    }
+    camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }
@@ -316,13 +282,11 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const engaged = camera?.auto ? await camera.maybeEngage(target) : false;
+    const rect = await frameTarget(camera, target, step.selector);
     await prepareLocator(target);
     await target.focus();
     await page.keyboard.press(step.key);
-    if (engaged && camera) {
-      await camera.settle(chainsToNextTarget(cameraCtx, step.selector));
-    }
+    camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }
@@ -348,14 +312,10 @@ export const runStep = async (
     // the interaction reads as a deliberate user action instead of the value
     // teleporting in. A native <select>'s option list is an OS popup outside the
     // DOM, so the value itself is still committed via selectOption.
-    const engaged = camera?.auto ? await camera.maybeEngage(target) : false;
-    await runPointerGesture(camera, () =>
-      humanClick(page, target, state, config.motion, cursorStart, rng),
-    );
+    const rect = await frameTarget(camera, target, step.selector);
+    await humanClick(page, target, state, config.motion, cursorStart, rng);
     await target.selectOption(step.value);
-    if (engaged && camera) {
-      await camera.settle(chainsToNextTarget(cameraCtx, step.selector));
-    }
+    camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }
@@ -366,12 +326,10 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const engaged = camera?.auto ? await camera.maybeEngage(target) : false;
+    const rect = await frameTarget(camera, target, step.selector);
     await prepareLocator(target);
     await target.setChecked(step.checked);
-    if (engaged && camera) {
-      await camera.settle(chainsToNextTarget(cameraCtx, step.selector));
-    }
+    camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }
@@ -398,12 +356,8 @@ export const runStep = async (
     const source = resolveLocator(page, step.source);
     const target = resolveLocator(page, step.target);
 
-    // A drag frames its whole gesture on the source; the drop point arrives as
-    // the pointer travels there, so no separate engagement for the target.
-    const engaged = camera?.auto ? await camera.maybeEngage(source) : false;
-    await runPointerGesture(camera, () =>
-      humanMoveToLocator(page, source, state, config.motion, cursorStart, rng),
-    );
+    await frameTarget(camera, source, step.source);
+    await humanMoveToLocator(page, source, state, config.motion, cursorStart, rng);
     await page.waitForTimeout(config.motion.clickDelayMs);
 
     // Resolve both handles before touching the mouse. Skipping the drag events
@@ -428,10 +382,9 @@ export const runStep = async (
       );
     }, sourceElement);
 
+    const dropRect = camera?.framing ? await measureRect(target) : null;
     const targetPoint = await getLocatorCenter(target);
-    await runPointerGesture(camera, () =>
-      moveMouseBezier(page, state, targetPoint.x, targetPoint.y, config.motion, rng),
-    );
+    await moveMouseBezier(page, state, targetPoint.x, targetPoint.y, config.motion, rng);
     await page.waitForTimeout(config.motion.clickDelayMs);
 
     await page.evaluate((tgt) => {
@@ -456,9 +409,7 @@ export const runStep = async (
       );
     }, sourceElement);
 
-    if (engaged && camera) {
-      await camera.settle(false);
-    }
+    camera?.action(dropRect);
     await applyStepDelay(page, step.delayAfterMs);
     return delayApplied;
   }

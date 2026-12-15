@@ -103,15 +103,20 @@ src/
 ├── browser/               # Browser lifecycle management (NEW)
 │   ├── pool.ts            # BrowserPool — manages browser lifecycle
 │   ├── launcher.ts        # Launch/stop recording
+│   ├── capture-scale.ts   # captureScaleFor(): up to 2x capture when the camera is used
 │   └── types.ts           # BrowserSession
 │
 ├── ffmpeg/                # Single FFmpeg wrapper (NEW)
-│   └── utils.ts           # Merge audio-processor + script/tts.ts wrappers
+│   ├── utils.ts           # Merge audio-processor + script/tts.ts wrappers, reencodeVideo()
+│   └── camera-filter.ts   # buildCameraSendcmd/buildCameraFilter: crop chain for the final encode
 │
 ├── runner/                # Step execution (extracted from runner.ts)
 │   ├── index.ts           # runDemo(), runSteps(), runScenarioForTest()
 │   ├── cursor.ts          # Cursor overlay DOM injection
-│   ├── camera.ts          # Virtual camera: zoom/pan engagement during recording
+│   ├── camera.ts          # CameraRecorder: logs camera intent during the run
+│   ├── camera-events.ts   # CameraEvent / CameraFrame types
+│   ├── camera-shots.ts    # Events to zoom/centre timeline
+│   ├── camera-plan.ts     # planCameraPath(): pure per-frame camera path
 │   ├── camera-math.ts     # Pure camera motion math (easing, pan caps)
 │   ├── motion.ts          # Bezier mouse movement
 │   ├── typing.ts          # Human-like typing
@@ -293,3 +298,7 @@ Timing and placement arithmetic — step-duration estimates, video-clock mapping
 Process teardown has one owner too: `process-cleanup.ts`. The CLI installs the signal handlers once, `BrowserPool` registers each session, and the legacy launcher path registers through the same API. Nothing else holds a module-level browser reference.
 
 CI enforces the seams that prose used to: `scripts/check-architecture.mjs` rejects `any`, shell imports in pure modules, duplicated duration constants and `process.exit` outside the CLI/registry. `formal/ChatterboxWorker.tla` model-checks the persistent voice worker lifecycle, including a negative config that must fail.
+
+### 7. Camera as post-production
+
+Zoom never touches the page. `CameraRecorder` (`runner/camera.ts`) logs timestamped events during `runDemo`; the pure `planCameraPath` (`runner/camera-plan.ts`) turns them into 25 fps `CameraFrame`s; `buildCameraSendcmd` / `buildCameraFilter` (`ffmpeg/camera-filter.ts`) turn those into an FFmpeg crop chain. `processVideoWithAudio` (`video-handler.ts`) applies the chain inside the one final encode (`reencodeVideo` for silent runs, `mergeAudioVideo` when there is audio). `captureScaleFor` (`browser/capture-scale.ts`) makes camera runs record at up to 2×, capped at 3840×2160, so the crop stays sharp.

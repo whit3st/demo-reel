@@ -6,14 +6,14 @@ const {
   copyFileMock,
   measureMediaDurationMsMock,
   mergeAudioVideoMock,
-  trimVideoMock,
+  reencodeVideoMock,
 } = vi.hoisted(() => ({
   mkdirMock: vi.fn(),
   readFileMock: vi.fn(),
   copyFileMock: vi.fn(),
   measureMediaDurationMsMock: vi.fn(),
   mergeAudioVideoMock: vi.fn(),
-  trimVideoMock: vi.fn(),
+  reencodeVideoMock: vi.fn(),
 }));
 
 vi.mock("fs/promises", () => ({
@@ -35,7 +35,7 @@ vi.mock("../src/audio-processor.js", () => ({
 vi.mock("../src/ffmpeg/utils.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/ffmpeg/utils.js")>()),
   measureMediaDurationMs: measureMediaDurationMsMock,
-  trimVideo: trimVideoMock,
+  reencodeVideo: reencodeVideoMock,
 }));
 
 vi.mock("playwright", () => ({ chromium: { launch: vi.fn() } }));
@@ -120,6 +120,7 @@ describe("video.span", () => {
       expect(ssIndex).toBeLessThan(inputIndex);
       expect(args[ssIndex + 1]).toBe("3.9");
       expect(args[args.indexOf("-t") + 1]).toBe("88");
+      expect(args.indexOf("-t")).toBeGreaterThan(args.lastIndexOf("-i"));
     });
 
     it("leaves the arguments alone when nothing is trimmed", () => {
@@ -220,7 +221,7 @@ describe("video.span", () => {
       vi.clearAllMocks();
       mkdirMock.mockResolvedValue(undefined);
       measureMediaDurationMsMock.mockResolvedValue(10000);
-      trimVideoMock.mockResolvedValue(undefined);
+      reencodeVideoMock.mockResolvedValue(undefined);
     });
 
     const runSilent = (span: "scenes" | "session") =>
@@ -241,14 +242,16 @@ describe("video.span", () => {
     it("still trims, rather than copying the untrimmed recording", async () => {
       await runSilent("scenes");
 
-      expect(trimVideoMock).toHaveBeenCalledWith("/tmp/temp.webm", "/out/demo.webm", 3000, 6000);
+      expect(reencodeVideoMock).toHaveBeenCalledWith("/tmp/temp.webm", "/out/demo.webm", {
+        trim: { startMs: 3000, durationMs: 6000 },
+      });
       expect(copyFileMock).not.toHaveBeenCalled();
     });
 
     it("copies as before when the whole session is wanted", async () => {
       await runSilent("session");
 
-      expect(trimVideoMock).not.toHaveBeenCalled();
+      expect(reencodeVideoMock).not.toHaveBeenCalled();
       expect(copyFileMock).toHaveBeenCalledWith("/tmp/temp.webm", "/out/demo.webm");
     });
   });

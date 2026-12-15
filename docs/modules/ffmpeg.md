@@ -11,11 +11,15 @@ Single, shared FFmpeg wrapper for all audio/video processing. Replaces two dupli
 
 `src/ffmpeg/`
 
-## File
+## Files
 
 ### `utils.ts`
 
-Single file consolidating all FFmpeg functionality.
+All audio/video FFmpeg functionality: binary resolution, execution, merge, re-encode, probing.
+
+### `camera-filter.ts`
+
+Builds the video-camera crop filter from planned `CameraFrame`s (see `docs/modules/runner.md`).
 
 ## API
 
@@ -23,7 +27,6 @@ Single file consolidating all FFmpeg functionality.
 
 ```ts
 export async function getFfmpegPath(): Promise<string | null>;
-export async function getFfprobePath(): Promise<string | null>;
 export async function isFfmpegAvailable(): Promise<boolean>;
 ```
 
@@ -31,13 +34,14 @@ export async function isFfmpegAvailable(): Promise<boolean>;
 
 1. Try `ffmpeg-static` npm package (self-contained binary)
 2. Verify the binary actually exists on disk
-3. Fall back to system `ffmpeg` / `ffprobe` on PATH
+3. Fall back to system `ffmpeg` on PATH
+
+Only `ffmpeg` is needed; `ffprobe` is never used, because `ffmpeg-static` does not ship it.
 
 ### Execution
 
 ```ts
 export function runFFmpeg(args: string[], options?: RunOptions): Promise<void>;
-export function runFfprobe(args: string[], options?: RunOptions): Promise<string>;
 
 interface RunOptions {
   timeoutMs?: number;
@@ -45,7 +49,17 @@ interface RunOptions {
 }
 ```
 
-Runs FFmpeg/FFprobe as a child process. Returns a promise that resolves on success or rejects with stderr on failure.
+Runs FFmpeg as a child process. Returns a promise that resolves on success or rejects with stderr on failure.
+
+### Duration
+
+```ts
+export async function measureMediaDurationMs(filePath: string): Promise<number>;
+export async function measureAudioDuration(audioBuffer: Buffer): Promise<number>;
+```
+
+Reads the `Duration:` line `ffmpeg -i` prints for the input. Rejects when there is
+none, for example when the file is not media or its container records no duration.
 
 ### Audio/Video Merge
 
@@ -56,12 +70,14 @@ interface MergeOptions {
   videoPath: string;
   outputPath: string;
   audio?: AudioConfig & { narrationPlacements?: NarrationPlacement[] };
+  trim?: VideoTrim;
+  videoFilter?: VideoFilter;
 }
 ```
 
 **What it does:**
 
-1. If no audio → copy video file (no re-encode)
+1. If no audio and no `videoFilter` → return the input path (no re-encode)
 2. If `narrationPlacements` → use adelay + amix filters for per-scene placement
 3. If single narration file → simple adelay filter
 4. If background music → volume filter + amix
@@ -93,14 +109,36 @@ Resolves relative audio paths against the config file directory.
 export function buildFfmpegArgs(
   videoPath: string,
   outputPath: string,
-  audio: AudioConfig,
+  audio: MixAudioConfig,
   trim?: VideoTrim,
+  videoFilter?: VideoFilter,
 ): string[];
 ```
 
-Pure function — builds the FFmpeg argument array without executing. Useful for testing and debugging.
+Pure function — builds the FFmpeg argument array without executing. Useful for testing and debugging. `MixAudioConfig` is `AudioConfig` plus optional `narrationPlacements`.
 
-### Trimming
+### Camera Filter
+
+```ts
+export interface VideoFilter {
+  chain: string;
+  scriptPath?: string;
+}
+
+export const buildCameraSendcmd = (frames: CameraFrame[], options: SendcmdOptions): string;
+export const buildCameraFilter = (options: CameraFilterOptions): VideoFilter;
+```
+
+`buildCameraSendcmd()` emits a `sendcmd` script with one line per planned
+frame whose framing changed (the first frame always gets a line), setting the
+`scale@cam` size and `crop@cam` origin; a held camera costs no commands. `buildCameraFilter()`
+returns the chain `sendcmd → scale@cam → crop@cam → scale=W:H:flags=lanczos`,
+where `W:H` is the output viewport; with no script path (camera capture but no
+zoom) it is only the Lanczos downscale from the scaled capture. The filter runs
+inside the single final encode, never as an extra pass. Encoding with the
+camera is roughly 6× slower (5.3 s vs 0.8 s for 10 s of 1440p capture).
+
+### Trimming and Re-encoding
 
 ```ts
 export interface VideoTrim {
@@ -108,19 +146,25 @@ export interface VideoTrim {
   durationMs: number;
 }
 
-export async function trimVideo(
+export interface ReencodeOptions {
+  trim?: VideoTrim;
+  videoFilter?: VideoFilter;
+}
+
+export async function reencodeVideo(
   inputPath: string,
   outputPath: string,
-  startMs: number,
-  durationMs: number,
+  options: ReencodeOptions,
 ): Promise<void>;
 ```
 
 `video.span: "scenes"` cuts the recording down to the scenes. When there is
-audio the cut rides along with the mix — `-ss` before the input so the decoder
-seeks, `-t` after it to bound the result — because that pass already re-encodes.
-`trimVideo()` exists for runs with no audio, where `mergeAudioVideo()` returns
-the input untouched and the cut would otherwise never happen.
+audio the cut and the `videoFilter` ride along with the mix — `-ss` before the
+input so the decoder seeks, `-t` after it to bound the result — because that
+pass already re-encodes. `reencodeVideo()` exists for runs with no audio,
+where `mergeAudioVideo()` would otherwise return the input untouched and the
+cut or camera would never be applied. `buildReencodeArgs()` builds its
+arguments (VP9 for `.webm`, H.264 otherwise).
 
 Trimming always re-encodes. Playwright's webm carries very few keyframes — a
 6.9s capture measured two, at 0.0s and 5.12s — so a stream copy would snap the
@@ -166,13 +210,11 @@ Overlaps can happen when narration sync mode is `"off"` or when multiple fast sc
 
 ## Duplicate Code Eliminated
 
-| Function              | `audio-processor.ts`          | `script/tts.ts`          | `ffmpeg/utils.ts`        |
-| --------------------- | ----------------------------- | ------------------------ | ------------------------ |
-| `getFfmpegPath()`     | `async getFfmpegPath()`       | `async getFFmpegPath()`  | `async getFfmpegPath()`  |
-| `getFfprobePath()`    | N/A                           | `async getFFprobePath()` | `async getFfprobePath()` |
-| `runFFmpeg()`         | inline in `mergeAudioVideo()` | `runFFmpeg()`            | `runFFmpeg()`            |
-| `runFfprobe()`        | N/A                           | `runFfprobe()`           | `runFfprobe()`           |
-| `mergeAudioVideo()`   | `mergeAudioVideo()`           | N/A                      | `mergeAudioVideo()`      |
-| `buildFfmpegArgs()`   | `buildFfmpegArgs()`           | N/A                      | `buildFfmpegArgs()`      |
-| `isFfmpegAvailable()` | `isFfmpegAvailable()`         | N/A                      | `isFfmpegAvailable()`    |
-| `resolveAudioPaths()` | `resolveAudioPaths()`         | N/A                      | `resolveAudioPaths()`    |
+| Function              | `audio-processor.ts`          | `script/tts.ts`         | `ffmpeg/utils.ts`       |
+| --------------------- | ----------------------------- | ----------------------- | ----------------------- |
+| `getFfmpegPath()`     | `async getFfmpegPath()`       | `async getFFmpegPath()` | `async getFfmpegPath()` |
+| `runFFmpeg()`         | inline in `mergeAudioVideo()` | `runFFmpeg()`           | `runFFmpeg()`           |
+| `mergeAudioVideo()`   | `mergeAudioVideo()`           | N/A                     | `mergeAudioVideo()`     |
+| `buildFfmpegArgs()`   | `buildFfmpegArgs()`           | N/A                     | `buildFfmpegArgs()`     |
+| `isFfmpegAvailable()` | `isFfmpegAvailable()`         | N/A                     | `isFfmpegAvailable()`   |
+| `resolveAudioPaths()` | `resolveAudioPaths()`         | N/A                     | `resolveAudioPaths()`   |

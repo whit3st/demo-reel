@@ -10,7 +10,8 @@ import { createRandom } from "../random.js";
 import type { SceneTimestamp, MouseState } from "./types.js";
 import { isConfirmStep } from "./utils.js";
 import { installCursorOverlay, ensureCursorOverlay } from "./cursor.js";
-import { CameraController } from "./camera.js";
+import { CameraRecorder } from "./camera.js";
+import type { CameraEvent } from "./camera-events.js";
 import { handleDialogForConfirmStep, runWithConfirmSimple, runStepSimple } from "./step-simple.js";
 import { runStep, runWithConfirm, type CameraRunContext } from "./steps.js";
 import { buildSceneBoundaries, SceneTracker } from "./scene-tracking.js";
@@ -77,22 +78,22 @@ export const runScenarioForTest = async (
   const parsed = demoReelConfigSchema.parse(config);
 
   if (runAuth && parsed.auth) {
-    await runSteps(page, parsed.auth.loginSteps, { verbose, label: "auth", config: parsed });
+    await runSteps(page, parsed.auth.loginSteps, { verbose, label: "auth" });
   }
 
   const setup = parsed.setup ?? parsed.preSteps;
   if (setup && setup.length > 0) {
-    await runSteps(page, setup, { verbose, label: "setup", config: parsed });
+    await runSteps(page, setup, { verbose, label: "setup" });
   }
 
   const mainSteps = collectMainSteps(parsed);
   if (mainSteps.length > 0) {
-    await runSteps(page, mainSteps, { verbose, label: "main", config: parsed });
+    await runSteps(page, mainSteps, { verbose, label: "main" });
   }
 
   const cleanup = parsed.cleanup ?? parsed.postSteps;
   if (!skipCleanup && cleanup && cleanup.length > 0) {
-    await runSteps(page, cleanup, { tolerant: true, verbose, label: "cleanup", config: parsed });
+    await runSteps(page, cleanup, { tolerant: true, verbose, label: "cleanup" });
   }
 };
 
@@ -103,10 +104,8 @@ export const runSteps = async (
     tolerant?: boolean;
     verbose?: boolean;
     label?: string;
-    config?: DemoReelConfig;
   },
 ) => {
-  const config = options?.config;
   for (let index = 0; index < preSteps.length; index++) {
     const step = preSteps[index];
     const nextStep = preSteps[index + 1];
@@ -121,7 +120,7 @@ export const runSteps = async (
         if (step.action === "confirm") {
           await handleDialogForConfirmStep(page, step);
         } else if (isConfirmStep(nextStep)) {
-          await runWithConfirmSimple(page, step, nextStep, config);
+          await runWithConfirmSimple(page, step, nextStep);
           index += 1;
           if (options?.verbose) {
             console.log(
@@ -129,7 +128,7 @@ export const runSteps = async (
             );
           }
         } else {
-          await runStepSimple(page, step, config);
+          await runStepSimple(page, step);
         }
       } catch (error) {
         if (options?.verbose) {
@@ -142,7 +141,7 @@ export const runSteps = async (
       if (step.action === "confirm") {
         await handleDialogForConfirmStep(page, step);
       } else if (isConfirmStep(nextStep)) {
-        await runWithConfirmSimple(page, step, nextStep, config);
+        await runWithConfirmSimple(page, step, nextStep);
         index += 1;
         if (options?.verbose) {
           console.log(
@@ -150,7 +149,7 @@ export const runSteps = async (
           );
         }
       } else {
-        await runStepSimple(page, step, config);
+        await runStepSimple(page, step);
       }
     }
   }
@@ -160,26 +159,25 @@ export interface RunDemoOptions {
   captureCover?: (step: Extract<Step, { action: "cover" }>) => Promise<void>;
 }
 
+export interface RunDemoResult {
+  sceneTimestamps: SceneTimestamp[];
+  cameraEvents: readonly CameraEvent[];
+}
+
 export const runDemo = async (
   page: Page,
   config: DemoReelConfig,
   options: RunDemoOptions = {},
-): Promise<SceneTimestamp[]> => {
-  const resolvedCursor = await installCursorOverlay(page, config.cursor);
+): Promise<RunDemoResult> => {
+  const resolvedCursor = await installCursorOverlay(page, config.cursor, config.video.resolution);
+  const globalZoom = config.video.zoom;
+  const recordingStart = Date.now();
+  const camera = new CameraRecorder(globalZoom);
   const mouseState: MouseState = {
     initialized: false,
     position: { x: 0, y: 0 },
+    onPointerMove: (point) => camera.pointer(point),
   };
-  const globalZoom = config.video.zoom;
-  const camera = CameraController.forPage(page, globalZoom);
-  // The follow feed registers unconditionally: a scene override may enable
-  // the camera mid-demo, and follow() gates itself on the live mode anyway.
-  // Fire-and-forget keeps CDP round-trips from pacing the bezier frames.
-  mouseState.onPointerMove = (point) => camera.follow(point);
-  if (camera.enabled) {
-    await camera.install();
-  }
-  let prevCameraEnabled = camera.enabled;
   let startDelayApplied = false;
   const rng = config.randomization ? createRandom(config.randomization.seed) : undefined;
 
@@ -187,7 +185,6 @@ export const runDemo = async (
   const tracker = new SceneTracker(config.scenes, sceneBoundaries);
 
   const timestamps: SceneTimestamp[] = [];
-  const recordingStart = Date.now();
 
   for (let stepIdx = 0; stepIdx < config.steps.length; stepIdx++) {
     const step = config.steps[stepIdx];
@@ -203,20 +200,12 @@ export const runDemo = async (
 
       // Resolve at every boundary, not only when an override exists — a
       // scene without zoom must reset the camera to the global layer rather
-      // than silently inherit the previous scene's override. Mode flips also
-      // have to install or stand down the camera itself.
-      const resolvedZoom = resolveZoom(globalZoom, scene.zoom);
-      camera.updateSettings(resolvedZoom);
-      if (camera.enabled && !prevCameraEnabled) {
-        await camera.install();
-      } else if (!camera.enabled && prevCameraEnabled) {
-        await camera.disengage();
-      }
-      prevCameraEnabled = camera.enabled;
+      // than silently inherit the previous scene's override.
+      camera.updateSettings(resolveZoom(globalZoom, scene.zoom));
     }
 
     try {
-      const cameraCtx: CameraRunContext = { camera, nextStep };
+      const cameraCtx: CameraRunContext = { camera };
       if (step.action === "confirm") {
         await handleDialogForConfirmStep(page, step);
       } else if (isConfirmStep(nextStep)) {
@@ -253,7 +242,7 @@ export const runDemo = async (
         const { mkdirSync } = await import("fs");
         mkdirSync(debugDir, { recursive: true });
         const screenshotPath = `${debugDir}/step-${stepIdx}-failure.png`;
-        await page.screenshot({ path: screenshotPath, fullPage: true });
+        await page.screenshot({ path: screenshotPath, fullPage: true, scale: "css" });
         const url = page.url();
         console.error(`\n✗ Step ${stepIdx} failed: ${(step as Step).action}`);
         console.error(`  URL: ${url}`);
@@ -272,5 +261,5 @@ export const runDemo = async (
   const finalScene = tracker.finish(Date.now() - recordingStart);
   if (finalScene) timestamps.push(finalScene);
 
-  return timestamps;
+  return { sceneTimestamps: timestamps, cameraEvents: camera.events };
 };

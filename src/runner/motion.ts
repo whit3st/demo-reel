@@ -2,7 +2,6 @@ import type { Locator, Page } from "playwright";
 import type { MotionConfig } from "../schemas.js";
 import type { RandomSource } from "../random.js";
 import type { Point, MouseState } from "./types.js";
-import { resolveCursorStart } from "./cursor.js";
 import { clamp, applyJitter, getLocatorCenter } from "./utils.js";
 
 const MOTION_OFFSET_JITTER = 0.15;
@@ -73,11 +72,10 @@ const ensureMouseStart = async (page: Page, state: MouseState, start: Point) => 
     return;
   }
 
-  const resolvedStart = resolveCursorStart(page, start);
-  await page.mouse.move(resolvedStart.x, resolvedStart.y);
-  state.position = resolvedStart;
+  await page.mouse.move(start.x, start.y);
+  state.position = start;
   state.initialized = true;
-  state.onPointerMove?.(resolvedStart);
+  state.onPointerMove?.(start);
 };
 
 export const moveMouseBezier = async (

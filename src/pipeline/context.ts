@@ -3,7 +3,7 @@ import type { NarrationPlacement } from "../audio-processor.js";
 import type { NarrationManifest } from "../narration-manifest.js";
 import type { SceneTimestamp } from "../runner/types.js";
 import type { BrowserPool } from "../browser/pool.js";
-import type { RecordingTimeline, VideoTimeMapping } from "../video-handler.js";
+import type { CameraTrack, RecordingTimeline, VideoTimeMapping } from "../video-handler.js";
 
 export class PipelineContext {
   config: DemoReelConfig;
@@ -23,6 +23,8 @@ export class PipelineContext {
   finalCoverPath?: string;
   finalVideoPath?: string;
   sceneTimestamps?: SceneTimestamp[];
+  /** Camera log and its recording origin; absent on a dry run. */
+  cameraTrack?: CameraTrack;
   /** Where the scene clock sits inside the recording; absent on a dry run. */
   recordingTimeline?: RecordingTimeline;
   /** Resolved step-clock → video-time mapping, shared by audio and subtitles. */

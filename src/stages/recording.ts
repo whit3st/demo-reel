@@ -52,11 +52,14 @@ export class RecordingStage implements Stage {
             await session.page.screenshot({
               path: coverPath,
               animations: "disabled",
+              scale: "css",
               caret: "hide",
             });
             ctx.tempCoverPath = coverPath;
           };
-      const sceneTimestamps = await runDemo(session.page, ctx.config, { captureCover });
+      const { sceneTimestamps, cameraEvents } = await runDemo(session.page, ctx.config, {
+        captureCover,
+      });
       const demoEndedAt = Date.now();
       ctx.sceneTimestamps = sceneTimestamps;
 
@@ -85,6 +88,12 @@ export class RecordingStage implements Stage {
         ctx.recordingTimeline = {
           preRollMs: Math.max(0, startTime - session.recordingStartedAt),
           tailMs: Math.max(0, (session.recordingEndedAt ?? demoEndedAt) - demoEndedAt),
+        };
+        ctx.cameraTrack = {
+          events: cameraEvents,
+          recordingStartedAt: session.recordingStartedAt,
+          captureScale: session.captureScale,
+          viewport: ctx.config.video.resolution,
         };
       }
     } catch (error) {
