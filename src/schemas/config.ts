@@ -19,7 +19,7 @@ export const zoomModeSchema = z
       "explicit zoom steps, 'auto' additionally eases onto every interaction target",
   );
 
-export const zoomConfigSchema = z.object({
+export const zoomConfigSchema = z.strictObject({
   mode: zoomModeSchema.default("off"),
   percent: z
     .number()
@@ -50,7 +50,7 @@ export const zoomConfigSchema = z.object({
     .describe("How long the camera holds on a target after its action before easing back out"),
 });
 
-export const videoConfigSchema = z.object({
+export const videoConfigSchema = z.strictObject({
   resolution: resolutionSchema.describe("Video resolution (also sets viewport)"),
   // Expressed as a policy rather than a duration on purpose: the pre-roll is an
   // app cold start and is not stable. Over 15 consecutive runs of one real app
@@ -72,7 +72,7 @@ export type ZoomOverride = Partial<ZoomSettings>;
  * two fields" into "restate all five" and burying which fields the author
  * actually chose. Plain optionals keep the merge honest.
  */
-export const zoomOverrideSchema = z.object({
+export const zoomOverrideSchema = z.strictObject({
   mode: zoomModeSchema.optional(),
   percent: z.number().min(100).max(200).optional(),
   deadZone: z.number().min(0).max(1).optional(),
@@ -105,7 +105,7 @@ export function resolveZoom(...layers: Array<ZoomOverride | undefined>): ZoomSet
 export const outputFormatSchema = z.enum(["webm", "mp4"]).describe("Output file format");
 
 export const randomizationSchema = z
-  .object({
+  .strictObject({
     seed: z
       .union([z.string().min(1), z.number().int()])
       .optional()
@@ -113,7 +113,7 @@ export const randomizationSchema = z
   })
   .describe("Randomization settings");
 
-export const audioConfigSchema = z.object({
+export const audioConfigSchema = z.strictObject({
   narration: z.string().min(1).optional().describe("Path to narration MP3 file"),
   narrationManifest: z
     .string()
@@ -134,24 +134,24 @@ export const storageTypeSchema = z
   .enum(["cookies", "localStorage"])
   .describe("Browser storage type");
 
-export const authStorageConfigSchema = z.object({
+export const authStorageConfigSchema = z.strictObject({
   name: z.string().min(1).describe("Session identifier name"),
   types: z.array(storageTypeSchema).min(1).describe("Storage types to persist"),
   file: z.string().min(1).optional().describe("Custom file path for session storage"),
 });
 
-export const authValidateConfigSchema = z.object({
+export const authValidateConfigSchema = z.strictObject({
   protectedUrl: z.string().url().describe("URL to test session validity"),
   successIndicator: selectorSchema.describe("Element that appears when session is valid"),
 });
 
-export const authBehaviorConfigSchema = z.object({
+export const authBehaviorConfigSchema = z.strictObject({
   autoReauth: z.boolean().optional().describe("Automatically re-login on 401"),
   forceReauth: z.boolean().optional().describe("Force fresh login, ignore saved session"),
   clearInvalid: z.boolean().optional().describe("Delete saved session when invalid"),
 });
 
-export const authConfigSchema = z.object({
+export const authConfigSchema = z.strictObject({
   loginSteps: z.array(stepSchema).min(1).describe("Steps to perform login"),
   validate: authValidateConfigSchema.describe("Session validation settings"),
   storage: authStorageConfigSchema.describe("Session persistence settings"),

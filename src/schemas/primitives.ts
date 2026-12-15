@@ -1,10 +1,14 @@
 import { z } from "zod";
 import { cursorPresets, motionPresets, typingPresets, timingPresets } from "../presets.js";
 
-export const sizeSchema = z.object({
-  width: z.number().int().positive().describe("Width in pixels"),
-  height: z.number().int().positive().describe("Height in pixels"),
-});
+export const sizeSchema = z
+  .strictObject({
+    width: z.number().int().positive().describe("Width in pixels"),
+    height: z.number().int().positive().describe("Height in pixels"),
+  })
+  .refine((size) => size.width % 2 === 0 && size.height % 2 === 0, {
+    message: "Width and height must be even for H.264 encoding",
+  });
 
 export const resolutionPresetSchema = z
   .enum(["HD", "FHD", "2K", "4K"])
@@ -35,9 +39,9 @@ export const timingPresetSchema = z
     'Timing preset: "normal" for balanced delays, "fast" for reduced waits, "instant" for minimal delays',
   );
 
-export const cursorBaseSchema = z.object({
+export const cursorBaseSchema = z.strictObject({
   start: z
-    .object({
+    .strictObject({
       x: z.number().int().nonnegative().describe("Starting X coordinate"),
       y: z.number().int().nonnegative().describe("Starting Y coordinate"),
     })
@@ -46,7 +50,7 @@ export const cursorBaseSchema = z.object({
   storageKey: z.string().min(1).optional().describe("Storage key for cursor position"),
 });
 
-export const cursorDotSchema = z.object({
+export const cursorDotSchema = z.strictObject({
   type: z.literal("dot").describe("Dot cursor type"),
   size: z.number().int().positive().describe("Dot size in pixels"),
   borderWidth: z.number().int().positive().describe("Border width in pixels"),
@@ -54,14 +58,14 @@ export const cursorDotSchema = z.object({
   shadowColor: z.string().min(1).describe("Shadow color (CSS color)"),
 });
 
-export const cursorSvgSchema = z.object({
+export const cursorSvgSchema = z.strictObject({
   type: z.literal("svg").describe("SVG cursor type"),
-  svg: z.object({
+  svg: z.strictObject({
     markup: z.string().min(1).describe("SVG markup string"),
     width: z.number().positive().describe("SVG width"),
     height: z.number().positive().describe("SVG height"),
     hotspot: z
-      .object({
+      .strictObject({
         x: z.number().min(0).describe("Hotspot X offset"),
         y: z.number().min(0).describe("Hotspot Y offset"),
       })
@@ -74,13 +78,13 @@ export const cursorSchema = cursorBaseSchema.and(
 );
 
 export const motionSchema = z
-  .object({
+  .strictObject({
     moveDurationMs: z.number().int().positive().describe("Total duration of cursor movement in ms"),
     moveStepsMin: z.number().int().positive().describe("Minimum steps for cursor movement"),
     stepsPerPx: z.number().positive().describe("Steps per pixel (higher = smoother but slower)"),
     clickDelayMs: z.number().int().nonnegative().describe("Delay before/after click in ms"),
     curve: z
-      .object({
+      .strictObject({
         offsetRatio: z.number().min(0).max(1).describe("Random offset ratio for natural movement"),
         offsetMin: z.number().min(0).describe("Minimum random offset in pixels"),
         offsetMax: z.number().min(0).describe("Maximum random offset in pixels"),
@@ -98,7 +102,7 @@ export const narrationSyncModeSchema = z
     'Narration sync mode: "auto" pads steps to prevent overlap, "strict" fails on overlap, "off" disables sync',
   );
 
-export const timingSchema = z.object({
+export const timingSchema = z.strictObject({
   afterGotoDelayMs: z.number().int().min(0).describe("Wait time after navigation in ms"),
   endDelayMs: z.number().int().min(0).describe("Wait time at end of demo in ms"),
   narrationSyncMode: narrationSyncModeSchema
@@ -128,7 +132,7 @@ export const timingSchema = z.object({
     .describe("Maximum correction passes for auto-sync (1 = pre-record only)"),
 });
 
-export const typingSchema = z.object({
+export const typingSchema = z.strictObject({
   baseDelayMs: z.number().int().min(0).describe("Base delay between keystrokes in ms"),
   spaceDelayMs: z.number().int().min(0).describe("Additional delay for space key in ms"),
   punctuationDelayMs: z.number().int().min(0).describe("Additional delay for punctuation in ms"),

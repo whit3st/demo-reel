@@ -5,7 +5,7 @@ export const selectorStrategySchema = z
   .describe("Element selection strategy");
 
 export const selectorSchema = z
-  .object({
+  .strictObject({
     strategy: selectorStrategySchema.describe("How to locate the element"),
     value: z.string().min(1).describe("Selector value (without # or . for id/class)"),
     index: z

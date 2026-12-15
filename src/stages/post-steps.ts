@@ -5,6 +5,7 @@ import { runSteps } from "../runner/index.js";
 
 export class PostStepsStage implements Stage {
   readonly name = "Post-Steps";
+  readonly phase = "teardown";
 
   async run(ctx: PipelineContext): Promise<void> {
     const postSteps = ctx.config.postSteps ?? ctx.config.cleanup;

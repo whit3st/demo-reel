@@ -54,7 +54,9 @@ export class OutputStage implements Stage {
     if (ctx.tempVideoPath) {
       try {
         await unlink(ctx.tempVideoPath);
-      } catch {}
+      } catch {
+        /* best-effort temp cleanup; file may already be gone */
+      }
     }
   }
 }

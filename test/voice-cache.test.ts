@@ -1,6 +1,9 @@
 import { createHash } from "crypto";
-import { describe, expect, it } from "vitest";
-import { cacheKey } from "../src/voice/cache.js";
+import { mkdtemp, readdir, rm, writeFile } from "fs/promises";
+import { tmpdir } from "os";
+import { join } from "path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cacheKey, getCached, setCache } from "../src/voice/cache.js";
 import { NARRATION_PROCESSING_VERSION } from "../src/narration-manifest.js";
 import { resolveVoiceConfig } from "../src/voice-config.js";
 
@@ -54,5 +57,67 @@ describe("cacheKey", () => {
         }),
       ),
     );
+  });
+
+  it("returns the same key for identical inputs", () => {
+    const voice = resolveVoiceConfig({ provider: "piper", voice: "en_US-amy-medium" });
+
+    expect(cacheKey(TEXT, voice)).toBe(
+      cacheKey(TEXT, resolveVoiceConfig({ provider: "piper", voice: "en_US-amy-medium" })),
+    );
+  });
+
+  it("changes when the file at the same voicePath changes", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "demo-reel-voice-key-"));
+    try {
+      const path = join(dir, "reference.wav");
+      const voice = () => resolveVoiceConfig({ provider: "chatterbox", voicePath: path });
+
+      await writeFile(path, "first clip");
+      const first = cacheKey(TEXT, voice());
+      await writeFile(path, "second clip");
+
+      expect(cacheKey(TEXT, voice())).not.toBe(first);
+      await writeFile(path, "first clip");
+      expect(cacheKey(TEXT, voice())).toBe(first);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("falls back to the path when the voicePath file cannot be read", () => {
+    const missing = join(tmpdir(), `demo-reel-missing-voice-${process.pid}.wav`);
+    const voice = resolveVoiceConfig({ provider: "chatterbox", voicePath: missing });
+
+    expect(() => cacheKey(TEXT, voice)).not.toThrow();
+    expect(cacheKey(TEXT, voice)).toBe(
+      cacheKey(TEXT, resolveVoiceConfig({ provider: "chatterbox", voicePath: missing })),
+    );
+  });
+});
+
+describe("setCache", () => {
+  let dir: string;
+  let originalCwd: string;
+
+  beforeAll(async () => {
+    originalCwd = process.cwd();
+    dir = await mkdtemp(join(tmpdir(), "demo-reel-set-cache-"));
+    process.chdir(dir);
+  });
+
+  afterAll(async () => {
+    process.chdir(originalCwd);
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("round-trips audio and leaves no temp files behind", async () => {
+    const audio = Buffer.from("atomic mp3 payload");
+
+    await setCache("roundtrip", audio);
+
+    await expect(getCached("roundtrip")).resolves.toEqual(audio);
+    const files = await readdir(join(dir, ".demo-reel-cache", "voice"));
+    expect(files.filter((file) => file.endsWith(".tmp.mp3"))).toEqual([]);
   });
 });

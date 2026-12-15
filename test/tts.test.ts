@@ -1,15 +1,24 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-const { spawnMock, statMock, readFileMock, writeFileMock, unlinkMock, mkdirMock, accessSyncMock } =
-  vi.hoisted(() => ({
-    spawnMock: vi.fn(),
-    statMock: vi.fn(),
-    readFileMock: vi.fn(),
-    writeFileMock: vi.fn(),
-    unlinkMock: vi.fn(),
-    mkdirMock: vi.fn(),
-    accessSyncMock: vi.fn(),
-  }));
+const {
+  spawnMock,
+  statMock,
+  readFileMock,
+  writeFileMock,
+  unlinkMock,
+  renameMock,
+  mkdirMock,
+  accessSyncMock,
+} = vi.hoisted(() => ({
+  spawnMock: vi.fn(),
+  statMock: vi.fn(),
+  readFileMock: vi.fn(),
+  writeFileMock: vi.fn(),
+  unlinkMock: vi.fn(),
+  renameMock: vi.fn(),
+  mkdirMock: vi.fn(),
+  accessSyncMock: vi.fn(),
+}));
 
 vi.mock("child_process", () => ({
   spawn: spawnMock,
@@ -24,6 +33,7 @@ vi.mock("fs/promises", () => ({
   readFile: readFileMock,
   writeFile: writeFileMock,
   unlink: unlinkMock,
+  rename: renameMock,
   stat: statMock,
 }));
 
@@ -539,6 +549,7 @@ describe("generateNarrationAudio", () => {
       readFile: readFileMock,
       writeFile: writeFileMock,
       unlink: unlinkMock,
+      rename: renameMock,
       stat: statMock,
     }));
     vi.doMock("ffmpeg-static", () => ({ default: "/ffmpeg" }));

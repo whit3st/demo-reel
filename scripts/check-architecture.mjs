@@ -20,6 +20,16 @@ function fail(file, line, rule, detail) {
   violations.push(`${rel(file)}:${line}  [${rule}] ${detail}`);
 }
 
+// Whole-content matching for patterns whose whitespace may span lines
+// (`as unknown\nas`, `catch {\n}`, `z.\nobject(`); line-local matching would
+// let those spellings slip past the ratchet.
+function failMatches(file, pattern, rule, detail) {
+  const content = readFileSync(file, "utf8");
+  for (const match of content.matchAll(pattern)) {
+    fail(file, content.slice(0, match.index).split("\n").length, rule, detail);
+  }
+}
+
 // 1. Strict-typing ratchet: no `any` escapes on live source.
 for (const file of sourceFiles) {
   const lines = readFileSync(file, "utf8").split("\n");
@@ -115,6 +125,95 @@ for (const file of sourceFiles) {
   });
 }
 
+// 6. No suppression comments: a suppressor hides the cause instead of fixing
+//    it. Use a real type or a narrow, documented boundary instead.
+for (const file of sourceFiles) {
+  const lines = readFileSync(file, "utf8").split("\n");
+  lines.forEach((line, index) => {
+    if (/@ts-(ignore|expect-error|nocheck)\b|oxlint-disable|eslint-disable/.test(line)) {
+      fail(
+        file,
+        index + 1,
+        "no-suppression",
+        "fix the cause or use a typed boundary instead of suppressing",
+      );
+    }
+  });
+}
+
+// 7. No `as unknown as` double casts: they bypass type safety in two hops.
+//    Optional-peer boundaries must runtime-narrow first, then assert once
+//    (see src/voice/openai.ts).
+for (const file of sourceFiles) {
+  failMatches(
+    file,
+    /as\s+unknown\s+as/g,
+    "no-unsafe-cast",
+    "narrow through a typed boundary, not a double cast",
+  );
+}
+
+// 8. Empty catches hide failures. If swallowing is correct, say why inside the
+//    catch block so the intent is reviewable rather than assumed.
+for (const file of sourceFiles) {
+  failMatches(
+    file,
+    /catch\s*\{\s*\}/g,
+    "no-empty-catch",
+    "an empty catch must say why swallowing is correct (comment inside the catch block)",
+  );
+}
+
+// 9. No ffprobe: ffmpeg-static ships no ffprobe binary, so any ffprobe call is
+//    an assumption that breaks in packaged runs. Measure durations with the
+//    bundled ffmpeg through src/ffmpeg/utils.ts instead.
+for (const file of sourceFiles) {
+  const lines = readFileSync(file, "utf8").split("\n");
+  lines.forEach((line, index) => {
+    if (/ffprobe/.test(line)) {
+      fail(
+        file,
+        index + 1,
+        "no-ffprobe",
+        "measure durations with the bundled ffmpeg via src/ffmpeg/utils.ts; ffmpeg-static ships no ffprobe",
+      );
+    }
+  });
+}
+
+// 10. Config schemas must be strict so unknown keys are rejected rather than
+//     silently stripped. Applies to the schema barrel and the voice config.
+const strictSchemaFiles = sourceFiles.filter(
+  (path) => rel(path).startsWith("src/schemas/") || rel(path) === "src/voice-config.ts",
+);
+for (const file of strictSchemaFiles) {
+  failMatches(
+    file,
+    /z\s*\.\s*object\s*\(/g,
+    "strict-schemas",
+    "use z.strictObject so unknown config keys are rejected, not silently stripped",
+  );
+}
+
+// 11. Environment reads are confined to deliberate boundary modules. New env
+//     reads must be added here explicitly rather than scattered through src.
+const envBoundaryAllowlist = new Set([
+  "src/browser/launcher.ts",
+  "src/piper.ts",
+  "src/voice/chatterbox.ts",
+  "src/voice/elevenlabs.ts",
+  "src/voice/piper.ts",
+]);
+for (const file of sourceFiles) {
+  if (envBoundaryAllowlist.has(rel(file))) continue;
+  failMatches(
+    file,
+    /process\.env\b/g,
+    "env-boundary",
+    "read env only in the allowlisted boundary modules",
+  );
+}
+
 if (violations.length > 0) {
   console.error(`Architecture ratchet failed with ${violations.length} violation(s):\n`);
   for (const violation of violations) console.error(`  ${violation}`);
@@ -123,5 +222,5 @@ if (violations.length > 0) {
 }
 
 console.log(
-  `Architecture ratchet passed (${sourceFiles.length} files): no any, pure core clean, single source, cleanup owner enforced.`,
+  `Architecture ratchet passed (${sourceFiles.length} files): no-any, pure-core, cross-layer, single-source, cleanup-owner, no-suppression, no-unsafe-cast, no-empty-catch, no-ffprobe, strict-schemas, env-boundary enforced.`,
 );

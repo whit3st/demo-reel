@@ -111,7 +111,9 @@ export async function getFfmpegPath(): Promise<string> {
       accessSync(candidate);
       return candidate;
     }
-  } catch {}
+  } catch {
+    /* ffmpeg-static unavailable or invalid path; fall back to system ffmpeg */
+  }
   return "ffmpeg";
 }
 

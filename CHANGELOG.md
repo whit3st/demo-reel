@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The architecture ratchet (`scripts/check-architecture.mjs`, enforced in CI) now also forbids suppression comments (`@ts-ignore` and friends), `as unknown as` double casts, empty `catch` blocks without a stated reason, `ffprobe` references, non-strict config schemas, and `process.env` reads outside the allowlisted boundary modules.
+
 ### Changed
+
+- **Breaking:** config schemas now reject unknown keys instead of silently ignoring them, so a typo like `narratoin` or `widht` is a validation error naming the key. Custom resolutions must also have even width and height (H.264 cannot encode odd dimensions); odd sizes previously failed late in ffmpeg with a cryptic error.
+- CLI `--dry-run` now runs through the same pipeline engine as a real run (including TTS and narration sync for narrated configs) instead of the legacy path with sync off, so a dry run predicts whether narration fits.
 
 - **Breaking:** zoom no longer reflows the page; the camera frames the video in post-production and the page is never touched.
 - Runs that use the camera record at 2× device scale, capped at 3840×2160 (2K records at 1.5×, 4K at 1× with a softer, upscaled zoom and a warning), and their final encode takes longer (about 6×).
@@ -20,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Pipeline cleanup steps (`postSteps`/`cleanup`) now run even when an earlier stage fails; teardown is a guaranteed pipeline phase instead of the last stage in a fail-fast list, and a teardown failure no longer masks the original error.
+- Signal cleanup is installed by the cleanup registry on first resource registration instead of only by the CLI, so programmatic `generate()` callers also get browsers closed on Ctrl-C.
+- The voice cache key now hashes the pronunciation-transformed text actually sent to the provider and fingerprints file-backed voice inputs, so editing `voice.pronunciation` or replacing a reference clip/model file no longer replays stale cached audio. Cache writes are atomic (temp file + rename), so an interrupted write cannot leave a truncated clip that looks valid.
 - A system `ffprobe` is no longer needed: recording and narration lengths are read with the bundled `ffmpeg`, so trimming, narration timing and the camera work with `ffmpeg-static` alone.
 - Narrated runs are now cut at the end of the last scene; the duration limit was applied to the first audio input instead of the output, so the tail after the last scene stayed in the video.
 - A silent run whose recording duration cannot be measured now warns that it was not trimmed instead of skipping the trim silently; a camera run in the same situation warns and renders without the zoom.

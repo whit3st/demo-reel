@@ -177,7 +177,9 @@ export function shutdownChatterbox(): void {
     try {
       worker.proc.stdin?.write(`${JSON.stringify({ cmd: "shutdown" })}\n`);
       worker.proc.kill();
-    } catch {}
+    } catch {
+      /* best-effort shutdown; worker may already have exited (closed stdin/dead pid) */
+    }
     workers.delete(model);
   }
 }

@@ -9,7 +9,9 @@ import { wavToMp3, measureAudioDuration } from "../ffmpeg/utils.js";
 async function findPiperBinary(): Promise<string> {
   try {
     return await ensurePiperBinary();
-  } catch {}
+  } catch {
+    /* best-effort local binary download; fall through to PATH probes */
+  }
 
   for (const name of ["piper", "piper-tts"]) {
     try {
@@ -23,7 +25,9 @@ async function findPiperBinary(): Promise<string> {
         proc.on("error", reject);
       });
       if (result) return result;
-    } catch {}
+    } catch {
+      /* candidate name not on PATH; try the next candidate */
+    }
   }
   throw new Error("Piper not found. Install with: pip install piper-tts");
 }

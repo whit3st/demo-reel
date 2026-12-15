@@ -297,7 +297,7 @@ Timing and placement arithmetic — step-duration estimates, video-clock mapping
 
 Process teardown has one owner too: `process-cleanup.ts`. The CLI installs the signal handlers once, `BrowserPool` registers each session, and the legacy launcher path registers through the same API. Nothing else holds a module-level browser reference.
 
-CI enforces the seams that prose used to: `scripts/check-architecture.mjs` rejects `any`, shell imports in pure modules, duplicated duration constants and `process.exit` outside the CLI/registry. `formal/ChatterboxWorker.tla` model-checks the persistent voice worker lifecycle, including a negative config that must fail.
+CI enforces the seams that prose used to: `scripts/check-architecture.mjs` rejects `any`, shell imports in pure modules, duplicated duration constants, `process.exit` outside the CLI/registry, suppression comments (`@ts-ignore`, lint-disable), `as unknown as` double casts, empty `catch` blocks without a stated reason, `ffprobe` references (durations come from the bundled ffmpeg), non-strict config schemas (unknown keys must be rejected, not stripped), and `process.env` reads outside allowlisted boundary modules. Pipeline teardown is structural rather than conventional: stages declare `phase: "teardown"` and the orchestrator always runs them, with the primary error winning over teardown failures. Signal handlers are installed by the cleanup registry on first registration, so library callers get Ctrl-C cleanup without CLI wiring. `formal/ChatterboxWorker.tla` model-checks the persistent voice worker lifecycle, including a negative config that must fail.
 
 ### 7. Camera as post-production
 

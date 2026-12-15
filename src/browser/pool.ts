@@ -49,7 +49,9 @@ export class BrowserPool {
     for (const session of sessions) {
       try {
         await closeSession(session);
-      } catch {}
+      } catch {
+        /* best-effort bulk close; keep cleaning up the remaining sessions */
+      }
     }
     for (const session of sessions) {
       this.forget(session);

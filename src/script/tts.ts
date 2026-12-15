@@ -63,7 +63,8 @@ export async function generateVoiceSegments(
 
   for (let i = 0; i < script.scenes.length; i++) {
     const scene = script.scenes[i];
-    const key = cacheKey(scene.narration, voice);
+    const ttsText = applyPronunciation(scene.narration, voice.pronunciation);
+    const key = cacheKey(ttsText, voice);
 
     if (!options.noCache) {
       const cached = await getCached(key);
@@ -85,7 +86,6 @@ export async function generateVoiceSegments(
 
     if (options.verbose) console.log(`  Scene ${i + 1}: generating voice...`);
 
-    const ttsText = applyPronunciation(scene.narration, voice.pronunciation);
     const generated = await provider.generate(ttsText, voice);
     const { audio, durationMs } = generated;
     await setCache(key, audio);
