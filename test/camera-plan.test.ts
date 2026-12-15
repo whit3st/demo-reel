@@ -32,12 +32,14 @@ const engage = (
   zoom: number,
   rect: Rect | null,
   source: EngageSource = "auto",
+  target: string | null = null,
 ): CameraEvent => ({
   kind: "engage",
   atMs: at(ms),
   zoom,
   rect,
   source,
+  target,
 });
 
 const action = (ms: number, rect: Rect | null = null): CameraEvent => ({
@@ -172,6 +174,39 @@ describe("planCameraPath", () => {
 
     expect(framesBetween(frames, 1300, 3300).some((frame) => frame.zoom === 1)).toBe(true);
     expect(firstFrameFrom(frames, 3300).zoom).toBe(1.5);
+  });
+
+  it("holds one shot between engagements on the same target however far apart", () => {
+    const frames = plan([
+      engage(1000, 1.5, rectAround(800, 400), "auto", "#email"),
+      action(1300),
+      engage(4000, 1.5, rectAround(800, 400), "auto", "#email"),
+      action(4300),
+    ]);
+
+    for (const frame of framesBetween(frames, 1000, 4300)) {
+      expect(frame.zoom).toBe(1.5);
+    }
+  });
+
+  it("eases out between distant engagements on different targets", () => {
+    const frames = plan([
+      engage(1000, 1.5, rectAround(800, 400), "auto", "#email"),
+      action(1300),
+      engage(4000, 1.5, rectAround(500, 300), "auto", "#password"),
+    ]);
+
+    expect(framesBetween(frames, 1300, 4000).some((frame) => frame.zoom === 1)).toBe(true);
+  });
+
+  it("lets a zoom-out end a same-target chain", () => {
+    const frames = plan([
+      engage(1000, 1.5, rectAround(800, 400), "step", "#email"),
+      release(2000),
+      engage(4500, 1.5, rectAround(800, 400), "auto", "#email"),
+    ]);
+
+    expect(framesBetween(frames, 2000, 4500).some((frame) => frame.zoom === 1)).toBe(true);
   });
 
   it("keeps the higher zoom when panning between shots", () => {

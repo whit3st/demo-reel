@@ -849,7 +849,14 @@ describe("runVideoScenario camera", () => {
 
   it("renders the logged camera from the recording's own start, untrimmed", async () => {
     const events: CameraEvent[] = [
-      { kind: "engage", atMs: STARTED_AT + 1000, zoom: 1.5, rect: null, source: "step" },
+      {
+        kind: "engage",
+        atMs: STARTED_AT + 1000,
+        zoom: 1.5,
+        rect: null,
+        source: "step",
+        target: null,
+      },
       { kind: "release", atMs: STARTED_AT + 3000 },
     ];
     vi.mocked(runDemoMock).mockResolvedValue({ sceneTimestamps: [], cameraEvents: events });

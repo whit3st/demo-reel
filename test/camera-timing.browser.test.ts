@@ -114,7 +114,14 @@ describe("camera timing", () => {
       span: "scenes",
       camera: {
         events: [
-          { kind: "engage", atMs: stamp - 1000, zoom: 1.5, rect: null, source: "step" },
+          {
+            kind: "engage",
+            atMs: stamp - 1000,
+            zoom: 1.5,
+            rect: null,
+            source: "step",
+            target: null,
+          },
           { kind: "release", atMs: stamp + 500 },
         ],
         recordingStartedAt,

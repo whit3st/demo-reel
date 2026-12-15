@@ -407,9 +407,11 @@ video: {
 - **`"manual"`** responds only to explicit `{ action: "zoom" }` steps.
 - **`"auto"`** additionally eases onto every click/hover/type/fill/press/
   select/check/drag target, holds on it while the pointer travels in and
-  through the action, and eases back out — unless the next step works the same
-  element, in which case the shot holds. The cursor is followed only once it
-  is inside the zoomed frame.
+  through the action, and eases back out — unless the next targeted step works
+  the same element, in which case the shot holds however long the gap, or
+  starts before the ease-out would finish, in which case the camera pans
+  straight to it. The cursor is followed only once it is inside the zoomed
+  frame.
 
 The `zoom` step is author-directed camera work and runs under any mode:
 

@@ -3,6 +3,7 @@ import { runStep } from "../src/runner/steps.js";
 import { runDemo } from "../src/runner/index.js";
 import { moveMouseBezier } from "../src/runner/motion.js";
 import { CameraRecorder } from "../src/runner/camera.js";
+import { selectorKey } from "../src/runner/selectors.js";
 import type { CameraEvent } from "../src/runner/camera-events.js";
 import type { MouseState, Point } from "../src/runner/types.js";
 import { validateConfig } from "../src/index.js";
@@ -83,7 +84,14 @@ describe("auto camera around interaction steps", () => {
     expect(engageIndex).toBeGreaterThan(-1);
     expect(firstPointer).toBeGreaterThan(engageIndex);
     expect(find(events, "engage")).toEqual([
-      { kind: "engage", atMs: expect.any(Number), zoom: 1.5, rect: RECT, source: "auto" },
+      {
+        kind: "engage",
+        atMs: expect.any(Number),
+        zoom: 1.5,
+        rect: RECT,
+        source: "auto",
+        target: selectorKey(selector),
+      },
     ]);
     const [action] = find(events, "action");
     expect(action.rect).toEqual(RECT);
@@ -190,7 +198,14 @@ describe("zoom steps", () => {
     const { events } = await runOne({ action: "zoom", percent: 180, target: selector });
 
     expect(find(events, "engage")).toEqual([
-      { kind: "engage", atMs: expect.any(Number), zoom: 1.8, rect: RECT, source: "step" },
+      {
+        kind: "engage",
+        atMs: expect.any(Number),
+        zoom: 1.8,
+        rect: RECT,
+        source: "step",
+        target: selectorKey(selector),
+      },
     ]);
   });
 
@@ -198,7 +213,14 @@ describe("zoom steps", () => {
     const { events } = await runOne({ action: "zoom", percent: 50, target: selector });
 
     expect(find(events, "engage")).toEqual([
-      { kind: "engage", atMs: expect.any(Number), zoom: 1, rect: RECT, source: "step" },
+      {
+        kind: "engage",
+        atMs: expect.any(Number),
+        zoom: 1,
+        rect: RECT,
+        source: "step",
+        target: selectorKey(selector),
+      },
     ]);
   });
 
@@ -206,7 +228,14 @@ describe("zoom steps", () => {
     const { events } = await runOne({ action: "zoom" }, { percent: 160 });
 
     expect(find(events, "engage")).toEqual([
-      { kind: "engage", atMs: expect.any(Number), zoom: 1.6, rect: null, source: "step" },
+      {
+        kind: "engage",
+        atMs: expect.any(Number),
+        zoom: 1.6,
+        rect: null,
+        source: "step",
+        target: null,
+      },
     ]);
   });
 

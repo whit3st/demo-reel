@@ -44,9 +44,13 @@ export class CameraRecorder {
     this.log.push({ kind: "pointer", atMs: this.now(), point });
   }
 
-  engage(rect: Rect | null, source: EngageSource, percent?: number): void {
+  engage(
+    rect: Rect | null,
+    source: EngageSource,
+    { percent, target = null }: { percent?: number; target?: string | null } = {},
+  ): void {
     const zoom = zoomForPercent(percent ?? this.current.percent);
-    this.log.push({ kind: "engage", atMs: this.now(), zoom, rect, source });
+    this.log.push({ kind: "engage", atMs: this.now(), zoom, rect, source, target });
     if (source === "step") this.stepShotActive = true;
   }
 

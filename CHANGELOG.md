@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Breaking:** zoom no longer reflows the page; the camera frames the video in post-production and the page is never touched.
 - Runs that use the camera record at 2× device scale, capped at 3840×2160 (2K records at 1.5×, 4K at 1× with a softer, upscaled zoom and a warning), and their final encode takes longer (about 6×).
 - Auto-mode shots hold on the target while the pointer travels in and through the action, and follow the pointer only once it is inside the zoomed frame.
+- Auto-mode steps that work the same element keep one shot however long the gap between them; steps on different elements pan straight across when they start before the ease-out would finish.
 - Camera timing no longer adds wall-clock time to steps, so camera runs are shorter; narration sync already reconciles against measured time.
 - **Breaking:** `percent` accepts 100–200 (was up to 400) in `video.zoom`, `scenes[i].zoom` and `zoom` steps; a `zoom` step's own minimum stays 25, where 100 or less without a `target` means zoom out (with a `target` it is clamped to 100%).
 - A `zoom` step whose target cannot be found now fails the step instead of being skipped silently.

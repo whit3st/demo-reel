@@ -12,6 +12,8 @@ export const assertRawSelector = (selector: SelectorConfig) => {
   }
 };
 
+export const selectorKey = (selector: SelectorConfig): string => JSON.stringify(selector);
+
 export const resolveLocatorAll = (page: Page, selector: SelectorConfig): Locator => {
   assertRawSelector(selector);
 

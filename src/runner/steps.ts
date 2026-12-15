@@ -1,8 +1,14 @@
 import type { Locator, Page } from "playwright";
-import type { CursorConfig, DemoReelConfig, Step, TimingConfig } from "../schemas.js";
+import type {
+  CursorConfig,
+  DemoReelConfig,
+  SelectorConfig,
+  Step,
+  TimingConfig,
+} from "../schemas.js";
 import type { RandomSource } from "../random.js";
 import type { Point, MouseState } from "./types.js";
-import { resolveLocator } from "./selectors.js";
+import { resolveLocator, selectorKey } from "./selectors.js";
 import { ensureCursorOverlay } from "./cursor.js";
 import { type CameraRecorder, measureRect } from "./camera.js";
 import type { Rect } from "./camera-events.js";
@@ -28,16 +34,20 @@ const logZoomStep = async (page: Page, camera: CameraRecorder, step: ZoomStep) =
   }
   const rect = step.target ? await measureRect(resolveLocator(page, step.target)) : null;
   const percent = step.percent === undefined ? undefined : clamp(step.percent, 100, 200);
-  camera.engage(rect, "step", percent);
+  camera.engage(rect, "step", {
+    percent,
+    target: step.target ? selectorKey(step.target) : null,
+  });
 };
 
 const frameTarget = async (
   camera: CameraRecorder | undefined,
   target: Locator,
+  selector: SelectorConfig,
 ): Promise<Rect | null> => {
   if (!camera?.framing) return null;
   const rect = await measureRect(target);
-  if (camera.auto) camera.engage(rect, "auto");
+  if (camera.auto) camera.engage(rect, "auto", { target: selectorKey(selector) });
   return rect;
 };
 
@@ -210,7 +220,7 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const rect = await frameTarget(camera, target);
+    const rect = await frameTarget(camera, target, step.selector);
     await humanClick(page, target, state, config.motion, cursorStart, rng);
     camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
@@ -223,7 +233,7 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const rect = await frameTarget(camera, target);
+    const rect = await frameTarget(camera, target, step.selector);
     await humanMoveToLocator(page, target, state, config.motion, cursorStart, rng);
     camera?.action(rect);
     await applyStepDelay(page, step.delayAfterMs);
@@ -236,7 +246,7 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const rect = await frameTarget(camera, target);
+    const rect = await frameTarget(camera, target, step.selector);
     await humanClick(page, target, state, config.motion, cursorStart, rng);
     if (step.clear) {
       await target.fill("");
@@ -258,7 +268,7 @@ export const runStep = async (
     // time and colour inputs are segmented: a click lands on whichever segment
     // is under the pointer and typed digits fill that one, so keystroke entry
     // cannot reliably set them at all.
-    const rect = await frameTarget(camera, target);
+    const rect = await frameTarget(camera, target, step.selector);
     await humanMoveToLocator(page, target, state, config.motion, cursorStart, rng);
     await target.fill(step.value);
     camera?.action(rect);
@@ -272,7 +282,7 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const rect = await frameTarget(camera, target);
+    const rect = await frameTarget(camera, target, step.selector);
     await prepareLocator(target);
     await target.focus();
     await page.keyboard.press(step.key);
@@ -302,7 +312,7 @@ export const runStep = async (
     // the interaction reads as a deliberate user action instead of the value
     // teleporting in. A native <select>'s option list is an OS popup outside the
     // DOM, so the value itself is still committed via selectOption.
-    const rect = await frameTarget(camera, target);
+    const rect = await frameTarget(camera, target, step.selector);
     await humanClick(page, target, state, config.motion, cursorStart, rng);
     await target.selectOption(step.value);
     camera?.action(rect);
@@ -316,7 +326,7 @@ export const runStep = async (
 
     await applyStepDelay(page, step.delayBeforeMs);
     const target = resolveLocator(page, step.selector);
-    const rect = await frameTarget(camera, target);
+    const rect = await frameTarget(camera, target, step.selector);
     await prepareLocator(target);
     await target.setChecked(step.checked);
     camera?.action(rect);
@@ -346,7 +356,7 @@ export const runStep = async (
     const source = resolveLocator(page, step.source);
     const target = resolveLocator(page, step.target);
 
-    await frameTarget(camera, source);
+    await frameTarget(camera, source, step.source);
     await humanMoveToLocator(page, source, state, config.motion, cursorStart, rng);
     await page.waitForTimeout(config.motion.clickDelayMs);
 

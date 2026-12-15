@@ -22,6 +22,7 @@ type Shot = {
   zoom: number;
   source: EngageSource;
   targeted: boolean;
+  target: string | null;
   settings: ZoomSettings;
   holdUntilMs: number | null;
   released: boolean;
@@ -30,6 +31,9 @@ type Shot = {
 const MIN_EASE_OUT_MS = 200;
 
 const easeOutMs = (settings: ZoomSettings) => Math.max(settings.leadMs, MIN_EASE_OUT_MS);
+
+const chains = (shot: Shot, target: string | null) =>
+  !shot.released && target !== null && shot.target === target;
 
 const rectCentre = (rect: Rect): Point => ({
   x: rect.x + rect.width / 2,
@@ -93,10 +97,11 @@ class TimelineBuilder {
     this.settings = next;
   }
 
-  private engage({ atMs, zoom, rect, source }: EngageEvent) {
+  private engage({ atMs, zoom, rect, source, target }: EngageEvent) {
     const leadStartMs = atMs - this.settings.leadMs;
     const previous = this.shot;
-    const merges = previous !== null && this.overlaps(previous, leadStartMs);
+    const merges =
+      previous !== null && (this.overlaps(previous, leadStartMs) || chains(previous, target));
     const shotZoom = merges ? Math.max(previous.zoom, zoom) : zoom;
     if (!merges) {
       this.easeOut();
@@ -109,6 +114,7 @@ class TimelineBuilder {
       zoom: shotZoom,
       source,
       targeted: rect !== null,
+      target,
       settings: this.settings,
       holdUntilMs: null,
       released: false,

@@ -89,7 +89,7 @@ describe("CameraRecorder", () => {
     const { camera, clock } = recorderAt();
     clock.now = 300;
 
-    camera.engage(rect, "step", 180);
+    camera.engage(rect, "step", { percent: 180, target: "#email" });
 
     expect(camera.events.at(-1)).toEqual({
       kind: "engage",
@@ -97,6 +97,7 @@ describe("CameraRecorder", () => {
       zoom: 1.8,
       rect,
       source: "step",
+      target: "#email",
     });
   });
 
@@ -111,13 +112,14 @@ describe("CameraRecorder", () => {
       zoom: 1.6,
       rect: null,
       source: "auto",
+      target: null,
     });
   });
 
   it("engage clamps zoom to ≥1", () => {
     const { camera } = recorderAt();
 
-    camera.engage(rect, "step", 80);
+    camera.engage(rect, "step", { percent: 80 });
 
     expect(camera.events.at(-1)).toMatchObject({ kind: "engage", zoom: 1 });
     expect(camera.events.some((event) => event.kind === "release")).toBe(false);

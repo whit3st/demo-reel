@@ -60,7 +60,7 @@ const SCENES: SceneTimestamp[] = [
 ];
 
 const ZOOM_EVENTS: CameraEvent[] = [
-  { kind: "engage", atMs: STARTED_AT + 4000, zoom: 1.5, rect: null, source: "step" },
+  { kind: "engage", atMs: STARTED_AT + 4000, zoom: 1.5, rect: null, source: "step", target: null },
   { kind: "release", atMs: STARTED_AT + 7000 },
 ];
 
