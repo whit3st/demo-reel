@@ -1,8 +1,6 @@
 export {
   getFfmpegPath,
-  getFfprobePath,
   runFFmpeg,
-  runFfprobe,
   measureAudioDuration,
   wavToMp3,
   generateSilence,

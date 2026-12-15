@@ -32,7 +32,6 @@ import {
   getTTSProvider,
   registerTTSProvider,
   runFFmpeg,
-  runFfprobe,
   wavToMp3,
   generateSilence,
   concatenateAudio,
@@ -168,26 +167,6 @@ describe("getFFmpegPath", () => {
   });
 });
 
-describe("getFFprobePath", () => {
-  it("returns adjacent ffprobe when file exists", async () => {
-    const { getFFprobePath } = await import("../src/script/tts.js");
-    statMock.mockResolvedValue(undefined);
-
-    const result = await getFFprobePath("/usr/bin/ffmpeg");
-    expect(result).toBe("/usr/bin/ffprobe");
-  });
-
-  it("falls back to 'ffprobe' when adjacent file does not exist", async () => {
-    const { getFFprobePath } = await import("../src/script/tts.js");
-    statMock.mockImplementation(() => {
-      throw new Error("not found");
-    });
-
-    const result = await getFFprobePath("/usr/bin/ffmpeg");
-    expect(result).toBe("ffprobe");
-  });
-});
-
 describe("runFFmpeg", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -221,36 +200,6 @@ describe("runFFmpeg", () => {
       }),
     });
     await expect(runFFmpeg("ffmpeg", [])).rejects.toThrow("ENOENT");
-  });
-});
-
-describe("runFfprobe", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("rejects when ffprobe exits with non-zero code", async () => {
-    spawnMock.mockReturnValue({
-      stdout: { on: vi.fn() },
-      stderr: { on: vi.fn() },
-      on: vi.fn((evt: string, cb: (code: number) => void) => {
-        if (evt === "close") cb(1);
-      }),
-    });
-    await expect(runFfprobe("ffprobe", ["-v", "error", "fake.mp3"])).rejects.toThrow(
-      "ffprobe exited with code 1",
-    );
-  });
-
-  it("rejects when spawn emits error event", async () => {
-    spawnMock.mockReturnValue({
-      stdout: { on: vi.fn() },
-      stderr: { on: vi.fn() },
-      on: vi.fn((evt: string, cb: (err: Error) => void) => {
-        if (evt === "error") cb(new Error("ENOENT"));
-      }),
-    });
-    await expect(runFfprobe("ffprobe", [])).rejects.toThrow("ENOENT");
   });
 });
 
@@ -384,7 +333,7 @@ describe("measureAudioDuration", () => {
     vi.clearAllMocks();
   });
 
-  it("parses duration from ffprobe output and returns milliseconds", async () => {
+  it("parses the duration from ffmpeg's input report and returns milliseconds", async () => {
     vi.doMock("ffmpeg-static", () => ({ default: "/ffmpeg" }));
     const { measureAudioDuration: mAD } = await import("../src/script/tts.js");
 
@@ -396,10 +345,13 @@ describe("measureAudioDuration", () => {
     unlinkMock.mockResolvedValue(undefined);
 
     spawnMock.mockReturnValue({
-      stdout: { on: vi.fn((_: string, cb: (d: Buffer) => void) => cb(Buffer.from("3.5"))) },
-      stderr: { on: vi.fn() },
+      stderr: {
+        on: vi.fn((_: string, cb: (d: Buffer) => void) =>
+          cb(Buffer.from("  Duration: 00:00:03.50, start: 0.000000, bitrate: 128 kb/s\n")),
+        ),
+      },
       on: vi.fn((evt: string, cb: (code: number) => void) => {
-        if (evt === "close") cb(0);
+        if (evt === "close") cb(1);
       }),
     });
 
@@ -407,7 +359,7 @@ describe("measureAudioDuration", () => {
     expect(result).toBe(3500);
   });
 
-  it("throws when ffprobe output cannot be parsed", async () => {
+  it("throws when ffmpeg reports no duration", async () => {
     vi.doMock("ffmpeg-static", () => ({ default: "/ffmpeg" }));
     const { measureAudioDuration: mAD } = await import("../src/script/tts.js");
 
@@ -419,16 +371,19 @@ describe("measureAudioDuration", () => {
     unlinkMock.mockResolvedValue(undefined);
 
     spawnMock.mockReturnValue({
-      stdout: {
-        on: vi.fn((_: string, cb: (d: Buffer) => void) => cb(Buffer.from("not-a-number"))),
+      stderr: {
+        on: vi.fn((_: string, cb: (d: Buffer) => void) =>
+          cb(Buffer.from("fake.mp3: Invalid data found when processing input\n")),
+        ),
       },
-      stderr: { on: vi.fn() },
       on: vi.fn((evt: string, cb: (code: number) => void) => {
-        if (evt === "close") cb(0);
+        if (evt === "close") cb(1);
       }),
     });
 
-    await expect(mAD(Buffer.from("fake-mp3"))).rejects.toThrow("Could not parse audio duration");
+    await expect(mAD(Buffer.from("fake-mp3"))).rejects.toThrow(
+      /Could not read the duration.*Invalid data found/,
+    );
   });
 
   it("cleans up temp file after reading duration", async () => {
@@ -443,10 +398,13 @@ describe("measureAudioDuration", () => {
     unlinkMock.mockResolvedValue(undefined);
 
     spawnMock.mockReturnValue({
-      stdout: { on: vi.fn((_: string, cb: (d: Buffer) => void) => cb(Buffer.from("1.0"))) },
-      stderr: { on: vi.fn() },
+      stderr: {
+        on: vi.fn((_: string, cb: (d: Buffer) => void) =>
+          cb(Buffer.from("  Duration: 00:00:01.00, start: 0.000000\n")),
+        ),
+      },
       on: vi.fn((evt: string, cb: (code: number) => void) => {
-        if (evt === "close") cb(0);
+        if (evt === "close") cb(1);
       }),
     });
 
@@ -518,10 +476,13 @@ describe("generateVoiceSegments", () => {
     readFileMock.mockResolvedValue(Buffer.from("cached-audio"));
     mkdirMock.mockResolvedValue(undefined);
     spawnMock.mockReturnValue({
-      stdout: { on: vi.fn((_: string, cb: (d: Buffer) => void) => cb(Buffer.from("2.0"))) },
-      stderr: { on: vi.fn() },
+      stderr: {
+        on: vi.fn((_: string, cb: (d: Buffer) => void) =>
+          cb(Buffer.from("  Duration: 00:00:02.00, start: 0.000000\n")),
+        ),
+      },
       on: vi.fn((evt: string, cb: (code: number) => void) => {
-        if (evt === "close") cb(0);
+        if (evt === "close") cb(1);
       }),
     });
 
@@ -549,10 +510,13 @@ describe("generateVoiceSegments", () => {
     readFileMock.mockResolvedValue(Buffer.from("cached-audio"));
     mkdirMock.mockResolvedValue(undefined);
     spawnMock.mockReturnValue({
-      stdout: { on: vi.fn((_: string, cb: (d: Buffer) => void) => cb(Buffer.from("1.0"))) },
-      stderr: { on: vi.fn() },
+      stderr: {
+        on: vi.fn((_: string, cb: (d: Buffer) => void) =>
+          cb(Buffer.from("  Duration: 00:00:01.00, start: 0.000000\n")),
+        ),
+      },
       on: vi.fn((evt: string, cb: (code: number) => void) => {
-        if (evt === "close") cb(0);
+        if (evt === "close") cb(1);
       }),
     });
 

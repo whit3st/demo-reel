@@ -1,6 +1,6 @@
 import { spawn } from "child_process";
 import { randomUUID } from "crypto";
-import { mkdir, writeFile, readFile, stat, unlink } from "fs/promises";
+import { mkdir, writeFile, readFile, unlink } from "fs/promises";
 import { join, resolve as pathResolve } from "path";
 import type { VideoFilter } from "./camera-filter.js";
 
@@ -115,17 +115,6 @@ export async function getFfmpegPath(): Promise<string> {
   return "ffmpeg";
 }
 
-export async function getFfprobePath(): Promise<string> {
-  const ffmpegPath = await getFfmpegPath();
-  const adjacent = ffmpegPath.replace(/ffmpeg([^/\\]*)$/, "ffprobe$1");
-  try {
-    await stat(adjacent);
-    return adjacent;
-  } catch {
-    return "ffprobe";
-  }
-}
-
 export function runFFmpeg(ffmpegPath: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const proc = spawn(ffmpegPath, args);
@@ -144,24 +133,19 @@ export function runFFmpeg(ffmpegPath: string, args: string[]): Promise<void> {
   });
 }
 
-export function runFfprobe(ffprobePath: string, args: string[]): Promise<string> {
+function readMediaReport(ffmpegPath: string, filePath: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    const proc = spawn(ffprobePath, args);
-    let output = "";
-    proc.stdout.on("data", (data: Buffer) => {
-      output += data.toString();
+    const proc = spawn(ffmpegPath, ["-hide_banner", "-i", filePath]);
+    let report = "";
+    proc.stderr.on("data", (data: Buffer) => {
+      report += data.toString();
     });
-    proc.stderr.on("data", () => {});
-    proc.on("close", (code) => {
-      if (code !== 0) {
-        reject(new Error(`ffprobe exited with code ${code}`));
-        return;
-      }
-      resolve(output);
-    });
+    proc.on("close", () => resolve(report));
     proc.on("error", reject);
   });
 }
+
+const DURATION_PATTERN = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/;
 
 /**
  * Duration of a media file on disk, in milliseconds.
@@ -172,46 +156,26 @@ export function runFfprobe(ffprobePath: string, args: string[]): Promise<string>
  * it rather than trust the step clock.
  */
 export async function measureMediaDurationMs(filePath: string): Promise<number> {
-  const ffprobePath = await getFfprobePath();
-  const output = await runFfprobe(ffprobePath, [
-    "-v",
-    "quiet",
-    "-show_entries",
-    "format=duration",
-    "-of",
-    "default=noprint_wrappers=1:nokey=1",
-    filePath,
-  ]);
-  const seconds = parseFloat(output.trim());
-  if (isNaN(seconds)) {
-    throw new Error(`Could not parse media duration for ${filePath}`);
+  const report = await readMediaReport(await getFfmpegPath(), filePath);
+  const match = DURATION_PATTERN.exec(report);
+  if (!match) {
+    const reason = report.includes("Duration: N/A")
+      ? "the container records no duration"
+      : report.trim().split("\n").at(-1) || "ffmpeg printed nothing";
+    throw new Error(`Could not read the duration of ${filePath}: ${reason}`);
   }
-  return Math.round(seconds * 1000);
+  const [, hours, minutes, seconds] = match;
+  return Math.round((Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)) * 1000);
 }
 
 export async function measureAudioDuration(audioBuffer: Buffer): Promise<number> {
-  const ffprobePath = await getFfprobePath();
-
   const tempDir = join(process.cwd(), ".demo-reel-cache", "temp");
   await mkdir(tempDir, { recursive: true });
   const tempPath = join(tempDir, tempName("probe", ".mp3"));
   await writeFile(tempPath, audioBuffer);
 
   try {
-    const output = await runFfprobe(ffprobePath, [
-      "-v",
-      "quiet",
-      "-show_entries",
-      "format=duration",
-      "-of",
-      "default=noprint_wrappers=1:nokey=1",
-      tempPath,
-    ]);
-    const seconds = parseFloat(output.trim());
-    if (isNaN(seconds)) {
-      throw new Error("Could not parse audio duration");
-    }
-    return Math.round(seconds * 1000);
+    return await measureMediaDurationMs(tempPath);
   } finally {
     await unlink(tempPath).catch(() => {});
   }

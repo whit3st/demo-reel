@@ -1,8 +1,9 @@
+import { spawn } from "child_process";
 import { afterEach, describe, expect, it } from "vitest";
 import { rm } from "fs/promises";
 import { join } from "path";
 import { launchRecordingBrowser, closeSession } from "../src/browser/launcher.js";
-import { getFfprobePath, runFfprobe } from "../src/ffmpeg/utils.js";
+import { getFfmpegPath } from "../src/ffmpeg/utils.js";
 import { demoReelConfigSchema } from "../src/schemas.js";
 import type { DemoReelConfig, DemoReelConfigInput } from "../src/schemas.js";
 import type { BrowserSession } from "../src/browser/types.js";
@@ -35,18 +36,19 @@ const configWith = (
   });
 
 const probeSize = async (path: string): Promise<string> => {
-  const output = await runFfprobe(await getFfprobePath(), [
-    "-v",
-    "error",
-    "-select_streams",
-    "v:0",
-    "-show_entries",
-    "stream=width,height",
-    "-of",
-    "csv=s=x:p=0",
-    path,
-  ]);
-  return output.trim();
+  const ffmpegPath = await getFfmpegPath();
+  const report = await new Promise<string>((resolve, reject) => {
+    const proc = spawn(ffmpegPath, ["-hide_banner", "-i", path]);
+    let stderr = "";
+    proc.stderr.on("data", (data: Buffer) => {
+      stderr += data.toString();
+    });
+    proc.on("close", () => resolve(stderr));
+    proc.on("error", reject);
+  });
+  const size = /Video: .*?, (\d+x\d+)/.exec(report);
+  if (!size) throw new Error(`No video stream in ${path}: ${report}`);
+  return size[1];
 };
 
 const requirePath = (path: string | null): string => {

@@ -1,9 +1,10 @@
+import { spawn } from "child_process";
 import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { closeSession, launchRecordingBrowser } from "../src/browser/launcher.js";
-import { getFfprobePath, runFfprobe } from "../src/ffmpeg/utils.js";
+import { getFfmpegPath } from "../src/ffmpeg/utils.js";
 import { demoReelConfigSchema } from "../src/schemas.js";
 import { processVideoWithAudio } from "../src/video-handler.js";
 import type { BrowserSession } from "../src/browser/types.js";
@@ -47,25 +48,37 @@ const requireStart = (startedAt: number | undefined): number => {
 
 /** Red is the only colour here with a strongly positive V chroma. */
 const firstRedFrameMs = async (videoPath: string): Promise<number> => {
-  const output = await runFfprobe(await getFfprobePath(), [
-    "-v",
-    "error",
-    "-f",
-    "lavfi",
-    "-i",
-    `movie=${videoPath},crop=64:64,signalstats`,
-    "-show_entries",
-    "frame=pts_time:frame_tags=lavfi.signalstats.VAVG",
-    "-of",
-    "csv=p=0",
-  ]);
-  const red = output
-    .trim()
-    .split("\n")
-    .map((line) => line.split(",").map(Number))
-    .find(([, vAverage]) => vAverage > 200);
+  const ffmpegPath = await getFfmpegPath();
+  const output = await new Promise<string>((resolve, reject) => {
+    const proc = spawn(ffmpegPath, [
+      "-v",
+      "error",
+      "-copyts",
+      "-i",
+      videoPath,
+      "-vf",
+      "crop=64:64,signalstats,metadata=print:key=lavfi.signalstats.VAVG:file=-",
+      "-f",
+      "null",
+      "-",
+    ]);
+    let stdout = "";
+    let stderr = "";
+    proc.stdout.on("data", (data: Buffer) => {
+      stdout += data.toString();
+    });
+    proc.stderr.on("data", (data: Buffer) => {
+      stderr += data.toString();
+    });
+    proc.on("close", (code) =>
+      code === 0 ? resolve(stdout) : reject(new Error(`ffmpeg exited with ${code}: ${stderr}`)),
+    );
+    proc.on("error", reject);
+  });
+  const frames = [...output.matchAll(/pts_time:(\S+)\s+lavfi\.signalstats\.VAVG=(\S+)/g)];
+  const red = frames.find(([, , vAverage]) => Number(vAverage) > 200);
   if (!red) throw new Error("No red frame in the encoded video");
-  return red[0] * 1000;
+  return Number(red[1]) * 1000;
 };
 
 // Recordings land in `cwd/.demo-reel-temp`, which other browser test files

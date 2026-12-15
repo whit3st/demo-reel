@@ -1,4 +1,4 @@
-import { mkdir, writeFile, stat } from "fs/promises";
+import { mkdir, writeFile } from "fs/promises";
 import { join, dirname, relative } from "path";
 import type { DemoScript, TimedScene } from "./types.js";
 import { type VoiceConfig } from "../voice-config.js";
@@ -12,7 +12,6 @@ import {
 
 import {
   runFFmpeg,
-  runFfprobe,
   measureAudioDuration,
   wavToMp3,
   generateSilence,
@@ -20,23 +19,9 @@ import {
   getFfmpegPath,
 } from "../ffmpeg/utils.js";
 
-export { runFFmpeg, runFfprobe, measureAudioDuration, wavToMp3, generateSilence, concatenateAudio };
+export { runFFmpeg, measureAudioDuration, wavToMp3, generateSilence, concatenateAudio };
 
 export const getFFmpegPath = getFfmpegPath;
-
-export async function getFFprobePath(ffmpegPath?: string): Promise<string> {
-  if (ffmpegPath) {
-    const adjacent = ffmpegPath.replace(/ffmpeg([^/\\]*)$/, "ffprobe$1");
-    try {
-      await stat(adjacent);
-      return adjacent;
-    } catch {
-      return "ffprobe";
-    }
-  }
-  const { getFfprobePath } = await import("../ffmpeg/utils.js");
-  return getFfprobePath();
-}
 
 export type { TTSProvider } from "../voice/types.js";
 

@@ -27,7 +27,6 @@ Builds the video-camera crop filter from planned `CameraFrame`s (see `docs/modul
 
 ```ts
 export async function getFfmpegPath(): Promise<string | null>;
-export async function getFfprobePath(): Promise<string | null>;
 export async function isFfmpegAvailable(): Promise<boolean>;
 ```
 
@@ -35,13 +34,14 @@ export async function isFfmpegAvailable(): Promise<boolean>;
 
 1. Try `ffmpeg-static` npm package (self-contained binary)
 2. Verify the binary actually exists on disk
-3. Fall back to system `ffmpeg` / `ffprobe` on PATH
+3. Fall back to system `ffmpeg` on PATH
+
+Only `ffmpeg` is needed; `ffprobe` is never used, because `ffmpeg-static` does not ship it.
 
 ### Execution
 
 ```ts
 export function runFFmpeg(args: string[], options?: RunOptions): Promise<void>;
-export function runFfprobe(args: string[], options?: RunOptions): Promise<string>;
 
 interface RunOptions {
   timeoutMs?: number;
@@ -49,7 +49,17 @@ interface RunOptions {
 }
 ```
 
-Runs FFmpeg/FFprobe as a child process. Returns a promise that resolves on success or rejects with stderr on failure.
+Runs FFmpeg as a child process. Returns a promise that resolves on success or rejects with stderr on failure.
+
+### Duration
+
+```ts
+export async function measureMediaDurationMs(filePath: string): Promise<number>;
+export async function measureAudioDuration(audioBuffer: Buffer): Promise<number>;
+```
+
+Reads the `Duration:` line `ffmpeg -i` prints for the input. Rejects when there is
+none, for example when the file is not media or its container records no duration.
 
 ### Audio/Video Merge
 
@@ -200,13 +210,11 @@ Overlaps can happen when narration sync mode is `"off"` or when multiple fast sc
 
 ## Duplicate Code Eliminated
 
-| Function              | `audio-processor.ts`          | `script/tts.ts`          | `ffmpeg/utils.ts`        |
-| --------------------- | ----------------------------- | ------------------------ | ------------------------ |
-| `getFfmpegPath()`     | `async getFfmpegPath()`       | `async getFFmpegPath()`  | `async getFfmpegPath()`  |
-| `getFfprobePath()`    | N/A                           | `async getFFprobePath()` | `async getFfprobePath()` |
-| `runFFmpeg()`         | inline in `mergeAudioVideo()` | `runFFmpeg()`            | `runFFmpeg()`            |
-| `runFfprobe()`        | N/A                           | `runFfprobe()`           | `runFfprobe()`           |
-| `mergeAudioVideo()`   | `mergeAudioVideo()`           | N/A                      | `mergeAudioVideo()`      |
-| `buildFfmpegArgs()`   | `buildFfmpegArgs()`           | N/A                      | `buildFfmpegArgs()`      |
-| `isFfmpegAvailable()` | `isFfmpegAvailable()`         | N/A                      | `isFfmpegAvailable()`    |
-| `resolveAudioPaths()` | `resolveAudioPaths()`         | N/A                      | `resolveAudioPaths()`    |
+| Function              | `audio-processor.ts`          | `script/tts.ts`         | `ffmpeg/utils.ts`       |
+| --------------------- | ----------------------------- | ----------------------- | ----------------------- |
+| `getFfmpegPath()`     | `async getFfmpegPath()`       | `async getFFmpegPath()` | `async getFfmpegPath()` |
+| `runFFmpeg()`         | inline in `mergeAudioVideo()` | `runFFmpeg()`           | `runFFmpeg()`           |
+| `mergeAudioVideo()`   | `mergeAudioVideo()`           | N/A                     | `mergeAudioVideo()`     |
+| `buildFfmpegArgs()`   | `buildFfmpegArgs()`           | N/A                     | `buildFfmpegArgs()`     |
+| `isFfmpegAvailable()` | `isFfmpegAvailable()`         | N/A                     | `isFfmpegAvailable()`   |
+| `resolveAudioPaths()` | `resolveAudioPaths()`         | N/A                     | `resolveAudioPaths()`   |
