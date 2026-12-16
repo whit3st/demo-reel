@@ -208,7 +208,7 @@ importers:
         specifier: ^1.58.0
         version: 1.66.0
       tsx:
-        specifier: ^4.23.15
+        specifier: ^4.23.16
         version: 4.23.16
       zod:
         specifier: ^4.6.7
