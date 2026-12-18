@@ -74,7 +74,7 @@
     "dotenv": "^18.0.10",
     "fast-check": "^4.11.0",
     "oxfmt": "^0.83.0",
-    "oxlint": "^1.97.0",
+    "oxlint": "^1.98.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },
