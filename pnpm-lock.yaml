@@ -199,8 +199,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0
       glob:
-        specifier: ^15.0.3
-        version: 15.0.3
+        specifier: ^15.0.5
+        version: 15.0.5
       openai:
         specifier: ^4.0.0 || ^5.0.0 || ^7.0.0
         version: 7.74.0(zod@4.6.7)
@@ -1145,8 +1145,8 @@ packages:
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
     os: [darwin]
 
-  glob@15.0.3:
-    resolution: {integrity: sha512-jS0UFLp3y/7+mmgtCmiEx/MVMXZFkDZrXXBOKwRD12dDrFCH6LAu0m1Px+irJN2ZMkS6GDpl+SWNNbujFicajg==}
+  glob@15.0.5:
+    resolution: {integrity: sha512-mjC33OaVpvGP6fgQfG4IC/NdDnC50EgW0mTvOqMdW43l8UW7tU5iSUEhR8YgZ3z8lEiCCJKVocWcTmQgpnLIzw==}
     engines: {node: 20 || >=22}
 
   http-response-object@3.0.2:
@@ -1331,8 +1331,8 @@ packages:
   parse-cache-control@1.0.1:
     resolution: {integrity: sha512-60zvsJReQPX5/QP0Kzfd/VrpjScIQ7SHBW6bFCYfEP+fp0Eppr1SHhIO5nd1PjZtvclzSzES9D/p5nFJurwfWg==}
 
-  path-scurry@4.1.1:
-    resolution: {integrity: sha512-OUNyapo6VSWqXnt5z4+jhcd6/f8wYPXsxSPPkZXCI6fNHj+2AQk4wmc1KzDMVTKdSMNFjUbTOQGam3WNMIQ+LQ==}
+  path-scurry@4.1.2:
+    resolution: {integrity: sha512-oq4e9nNEdqaaFQVKfx2agcXj8kQbUq0R3dHXYuI5vOUfDKgCamsNKqvpeEaCTJa2MkYSvsfH9s2RH0CSIzoBug==}
     engines: {node: 20 || >=22}
 
   pathe@2.0.3:
@@ -2095,10 +2095,10 @@ snapshots:
   fsevents@2.3.3:
     optional: true
 
-  glob@15.0.3:
+  glob@15.0.5:
     dependencies:
       minimatch: 11.0.13
-      path-scurry: 4.1.1
+      path-scurry: 4.1.2
 
   http-response-object@3.0.2:
     dependencies:
@@ -2247,7 +2247,7 @@ snapshots:
 
   parse-cache-control@1.0.1: {}
 
-  path-scurry@4.1.1: {}
+  path-scurry@4.1.2: {}
 
   pathe@2.0.3: {}
 
