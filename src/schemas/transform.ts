@@ -36,6 +36,7 @@ export interface DemoReelConfig extends Omit<
   video: {
     resolution: SizeConfig;
     span: VideoSpan;
+    fps: number;
     zoom: ReturnType<typeof resolveZoom>;
   };
   cursor: CursorConfig;

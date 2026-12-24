@@ -64,6 +64,7 @@ describe("AudioMixStage", () => {
       recordingStartedAt: 1_000_000,
       captureScale: 2,
       viewport: { width: 1280, height: 720 },
+      fps: 25,
     };
     ctx.recordingTimeline = { preRollMs: 4000, tailMs: 1500 };
     ctx.cameraTrack = cameraTrack;

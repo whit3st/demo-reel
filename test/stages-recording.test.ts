@@ -30,7 +30,7 @@ function makeCtx(dryRun: boolean) {
   const ctx = {
     config: {
       auth: { storage: { name: "demo", types: ["cookies"] } },
-      video: { resolution: { width: 1280, height: 720 } },
+      video: { resolution: { width: 1280, height: 720 }, fps: 60 },
     },
     configPath: "/proj/.demo.tmp.json",
     verbose: false,
@@ -91,6 +91,7 @@ describe("RecordingStage", () => {
       recordingStartedAt: 1_000_000,
       captureScale: 2,
       viewport: { width: 1280, height: 720 },
+      fps: 60,
     });
   });
 

@@ -11,9 +11,10 @@ import type { BrowserSession } from "../src/browser/types.js";
 const configWith = (
   zoomMode: "off" | "manual",
   resolution: DemoReelConfigInput["video"]["resolution"] = { width: 1280, height: 720 },
+  fps?: number,
 ): DemoReelConfig =>
   demoReelConfigSchema.parse({
-    video: { resolution, zoom: { mode: zoomMode } },
+    video: { resolution, fps, zoom: { mode: zoomMode } },
     cursor: {
       start: { x: 100, y: 100 },
       persistPosition: false,
@@ -35,7 +36,7 @@ const configWith = (
     steps: [{ action: "goto", url: "https://example.com" }],
   });
 
-const probeSize = async (path: string): Promise<string> => {
+const probeVideo = async (path: string): Promise<{ size: string; fps: number }> => {
   const ffmpegPath = await getFfmpegPath();
   const report = await new Promise<string>((resolve, reject) => {
     const proc = spawn(ffmpegPath, ["-hide_banner", "-i", path]);
@@ -46,9 +47,9 @@ const probeSize = async (path: string): Promise<string> => {
     proc.on("close", () => resolve(stderr));
     proc.on("error", reject);
   });
-  const size = /Video: .*?, (\d+x\d+)/.exec(report);
-  if (!size) throw new Error(`No video stream in ${path}: ${report}`);
-  return size[1];
+  const stream = /Video: .*?, (\d+x\d+).*?, ([\d.]+) fps/.exec(report);
+  if (!stream) throw new Error(`No video stream in ${path}: ${report}`);
+  return { size: stream[1], fps: Number(stream[2]) };
 };
 
 const requirePath = (path: string | null): string => {
@@ -88,7 +89,7 @@ describe("recording browser capture scale", () => {
     expect(session.captureScale).toBe(2);
     expect(metrics).toEqual([1280, 720, 2]);
     expect(matchesWide).toBe(true);
-    expect(await probeSize(requirePath(videoPath))).toBe("2560x1440");
+    expect(await probeVideo(requirePath(videoPath))).toEqual({ size: "2560x1440", fps: 25 });
   }, 30000);
 
   it("caps a 2K camera capture at 3840x2160", async () => {
@@ -105,7 +106,7 @@ describe("recording browser capture scale", () => {
 
     expect(session.captureScale).toBe(1.5);
     expect(metrics).toEqual([2560, 1440, 1.5]);
-    expect(await probeSize(requirePath(videoPath))).toBe("3840x2160");
+    expect(await probeVideo(requirePath(videoPath))).toEqual({ size: "3840x2160", fps: 25 });
   }, 30000);
 
   it("keeps the 1x path for a default config", async () => {
@@ -122,6 +123,19 @@ describe("recording browser capture scale", () => {
 
     expect(session.captureScale).toBe(1);
     expect(metrics).toEqual([1280, 720, 1]);
-    expect(await probeSize(requirePath(videoPath))).toBe("1280x720");
+    expect(await probeVideo(requirePath(videoPath))).toEqual({ size: "1280x720", fps: 25 });
   }, 30000);
+
+  it.each(["off", "manual"] as const)(
+    "records at the configured frame rate with zoom %s",
+    async (zoomMode) => {
+      session = await launchRecordingBrowser(configWith(zoomMode, undefined, 60), headed);
+      await session.page.setContent("<body>hello</body>");
+      await session.page.waitForTimeout(500);
+      videoPath = await closeSession(session);
+
+      expect((await probeVideo(requirePath(videoPath))).fps).toBe(60);
+    },
+    30000,
+  );
 });

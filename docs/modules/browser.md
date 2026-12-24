@@ -102,6 +102,7 @@ const contextOptions = {
         recordVideo: {
           dir: join(process.cwd(), ".demo-reel-temp"),
           size: config.video.resolution,
+          fps: config.video.fps,
         },
       }
     : {}),

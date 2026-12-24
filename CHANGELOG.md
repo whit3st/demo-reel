@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The architecture ratchet (`scripts/check-architecture.mjs`, enforced in CI) now also forbids suppression comments (`@ts-ignore` and friends), `as unknown as` double casts, silent catches (empty, comment-only, or empty promise handlers that swallow an error without logging it), `ffprobe` references, non-strict config schemas, and `process.env` reads outside the allowlisted boundary modules.
+- `video.fps` sets the frame rate of the recording and the camera, from 25 (default) to 60, for smoother cursor movement, typing and scrolling.
 
 ### Changed
 
+- **Breaking:** the `playwright` peer dependency is now `^1.64.0`, the first version that can record at a chosen frame rate.
 - **Breaking:** config schemas now reject unknown keys instead of silently ignoring them, so a typo like `narratoin` or `widht` is a validation error naming the key. Custom resolutions must also have even width and height (H.264 cannot encode odd dimensions); odd sizes previously failed late in ffmpeg with a cryptic error.
 - CLI `--dry-run` now runs through the same pipeline engine as a real run (including TTS and narration sync for narrated configs) instead of the legacy path with sync off, so a dry run predicts whether narration fits.
 

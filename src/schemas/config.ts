@@ -57,6 +57,13 @@ export const videoConfigSchema = z.strictObject({
   // it ranged from 3.7s to 9.5s, so no number written in a config file could be
   // right twice. The pipeline measures it per run instead.
   span: videoSpanSchema.default("scenes"),
+  fps: z
+    .number()
+    .int()
+    .min(25)
+    .max(60)
+    .default(25)
+    .describe("Frames per second to record and render, 25-60"),
   zoom: zoomConfigSchema
     .optional()
     .describe("Camera behaviour: zoom percentage and mouse following"),

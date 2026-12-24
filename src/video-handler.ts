@@ -241,9 +241,8 @@ export interface CameraTrack {
   recordingStartedAt: number;
   captureScale: number;
   viewport: ViewportSize;
+  fps: number;
 }
-
-const CAMERA_FPS = 25;
 
 type RecordedDuration = { ms: number } | { error: unknown };
 
@@ -301,7 +300,7 @@ async function planCameraRender(
   const frames = planCameraPath(camera.events, {
     originMs: camera.recordingStartedAt,
     durationMs: recorded.ms,
-    fps: CAMERA_FPS,
+    fps: camera.fps,
     viewport,
   });
   const tempDir = join(process.cwd(), ".demo-reel-temp");
@@ -873,6 +872,7 @@ export async function runVideoScenario(
             recordingStartedAt: recording.recordingStartedAt,
             captureScale: recording.captureScale,
             viewport: config.video.resolution,
+            fps: config.video.fps,
           };
 
     if (verbose) {
