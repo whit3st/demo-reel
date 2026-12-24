@@ -46,7 +46,8 @@ export async function launchRecordingBrowser(
   headed: boolean = false,
 ): Promise<BrowserSession> {
   const captureScale = captureScaleFor(config);
-  const { width, height } = config.video.resolution;
+  const { fps, resolution } = config.video;
+  const { width, height } = resolution;
   const recordingDir = join(process.cwd(), ".demo-reel-temp");
 
   // Playwright pins deviceScaleFactor to 1 whenever a viewport is given, and
@@ -73,12 +74,13 @@ export async function launchRecordingBrowser(
           viewport: null,
           recordVideo: {
             dir: recordingDir,
-            size: captureSize(config.video.resolution, captureScale),
+            size: captureSize(resolution, captureScale),
+            fps,
           },
         }
       : {
-          viewport: config.video.resolution,
-          recordVideo: { dir: recordingDir, size: config.video.resolution },
+          viewport: resolution,
+          recordVideo: { dir: recordingDir, size: resolution, fps },
         },
   );
   context.setDefaultTimeout(DEFAULT_TIMEOUT_MS);

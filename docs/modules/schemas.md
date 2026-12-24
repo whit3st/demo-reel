@@ -178,5 +178,6 @@ Custom validations beyond type checking:
 
 - **motion:** `curve.offsetMax >= curve.offsetMin`
 - **resolution:** Preset string OR custom `{ width, height }`
+- **video.fps:** Whole number from 25 to 60, default 25
 - **voice:** Discriminated by `provider` field: piper (voice or voicePath), openai, elevenlabs
 - **auth storage:** At least one storage type must be in `types` array

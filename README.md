@@ -353,8 +353,17 @@ timing: "normal" | "fast" | "instant";
 video: {
   resolution: "HD" | "FHD" | "2K" | "4K";
   span: "scenes" | "session";
+  fps: number; // 25–60, default 25
 }
 ```
+
+### `video.fps`
+
+Frames per second of the recording and the finished video, a whole number from
+25 (default) to 60. `60` makes cursor movement, typing and scrolling smoother
+and the files larger. The browser has to paint that fast to benefit: runs that
+use the camera capture up to 3840×2160, where a slower machine repeats frames
+instead.
 
 ### `video.span`
 

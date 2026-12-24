@@ -69,6 +69,7 @@ const track = (overrides: Partial<CameraTrack> = {}): CameraTrack => ({
   recordingStartedAt: STARTED_AT,
   captureScale: 2,
   viewport: VIEWPORT,
+  fps: 25,
   ...overrides,
 });
 
@@ -77,7 +78,7 @@ const expectedScript = (camera: CameraTrack, trimStartMs: number) =>
     planCameraPath(camera.events, {
       originMs: camera.recordingStartedAt,
       durationMs: RECORDED_MS,
-      fps: 25,
+      fps: camera.fps,
       viewport: camera.viewport,
     }),
     { trimStartMs, captureScale: camera.captureScale, viewport: camera.viewport },
@@ -159,6 +160,16 @@ describe("processVideoWithAudio camera rendering", () => {
           viewport: VIEWPORT,
         }),
       });
+    });
+
+    it("plans the camera at the recording's frame rate", async () => {
+      const camera = track({ fps: 60 });
+
+      await silent({ camera });
+
+      const { content } = writtenScript();
+      expect(content).toBe(expectedScript(camera, 0));
+      expect(content).not.toBe(expectedScript(track(), 0));
     });
 
     it("writes the script into the temp directory and deletes it after the encode", async () => {

@@ -31,6 +31,26 @@ const baseConfig = (): DemoReelConfigInput =>
     steps: [{ action: "goto", url: "https://example.com" }],
   }) as DemoReelConfigInput;
 
+describe("video fps schema", () => {
+  const withFps = (fps: number): DemoReelConfigInput => {
+    const input = baseConfig();
+    input.video = { ...input.video, fps };
+    return input;
+  };
+
+  it("records at 25 fps when omitted", () => {
+    expect(demoReelConfigSchema.parse(baseConfig()).video.fps).toBe(25);
+  });
+
+  it.each([25, 30, 60])("accepts %s", (fps) => {
+    expect(demoReelConfigSchema.parse(withFps(fps)).video.fps).toBe(fps);
+  });
+
+  it.each([24, 61, 29.97])("rejects %s", (fps) => {
+    expect(demoReelConfigSchema.safeParse(withFps(fps)).success).toBe(false);
+  });
+});
+
 describe("zoom config schema", () => {
   it("defaults an omitted zoom block to a disabled camera", () => {
     const result = demoReelConfigSchema.parse(baseConfig());

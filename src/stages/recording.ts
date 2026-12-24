@@ -94,6 +94,7 @@ export class RecordingStage implements Stage {
           recordingStartedAt: session.recordingStartedAt,
           captureScale: session.captureScale,
           viewport: ctx.config.video.resolution,
+          fps: ctx.config.video.fps,
         };
       }
     } catch (error) {
