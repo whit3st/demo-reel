@@ -4,7 +4,7 @@ import { spawn } from "child_process";
 import type { VoiceConfig } from "../voice-config.js";
 import type { TTSProvider } from "./types.js";
 import { ensurePiperBinary, ensurePiperModel } from "../piper.js";
-import { wavToMp3, measureAudioDuration } from "../ffmpeg/utils.js";
+import { wavToMp3, measureAudioDuration, tempName } from "../ffmpeg/utils.js";
 
 async function findPiperBinary(): Promise<string> {
   try {
@@ -81,7 +81,7 @@ export const piperProvider: TTSProvider = {
 
     const tempDir = join(process.cwd(), ".demo-reel-cache", "temp");
     await mkdir(tempDir, { recursive: true });
-    const wavPath = join(tempDir, `piper-${Date.now()}.wav`);
+    const wavPath = join(tempDir, tempName("piper", ".wav"));
 
     await new Promise<void>((resolve, reject) => {
       const args = ["--model", modelPath, "--output_file", wavPath];

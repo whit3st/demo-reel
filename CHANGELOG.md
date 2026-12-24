@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A system `ffprobe` is no longer needed: recording and narration lengths are read with the bundled `ffmpeg`, so trimming, narration timing and the camera work with `ffmpeg-static` alone.
 - Narrated runs are now cut at the end of the last scene; the duration limit was applied to the first audio input instead of the output, so the tail after the last scene stayed in the video.
 - A silent run whose recording duration cannot be measured now warns that it was not trimmed instead of skipping the trim silently; a camera run in the same situation warns and renders without the zoom.
+- Piper voice generations started in the same millisecond no longer share a temp file, which could crash a run or give it another run's audio.
+- The formal check pins `tla2tools.jar` v1.7.4, because the v1.8.0 file was replaced upstream and no longer matched its checksum. A download that fails verification is discarded instead of failing every later run.
 
 ## [0.16.0] - 2026-11-28
 

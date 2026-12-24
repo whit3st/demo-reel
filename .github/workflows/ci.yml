@@ -81,7 +81,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tla
-          key: tla2tools-1.8.0-df7cef5d-37bcca87
+          key: tla2tools-1.7.4-936a2620-61c91469
 
       - name: TLA+ models (fixed passes, buggy must fail)
         run: bash scripts/check-formal.sh

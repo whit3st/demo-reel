@@ -22,7 +22,8 @@ vi.mock("../src/piper.js", () => ({
   ensurePiperModel: ensurePiperModelMock,
 }));
 
-vi.mock("../src/ffmpeg/utils.js", () => ({
+vi.mock("../src/ffmpeg/utils.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/ffmpeg/utils.js")>()),
   wavToMp3: wavToMp3Mock,
   measureAudioDuration: measureAudioDurationMock,
 }));
@@ -105,6 +106,25 @@ describe("piperProvider", () => {
       expect(args[1]).toMatch(/en_US-amy-medium\.onnx$/);
       expect(args[2]).toBe("--output_file");
       expect(args[3]).toMatch(/\.wav$/);
+    });
+  });
+
+  describe("temp file", () => {
+    it("gives generations started in the same millisecond separate files", async () => {
+      const now = vi.spyOn(Date, "now").mockReturnValue(1);
+
+      try {
+        await Promise.all([
+          piperProvider.generate("first", named()),
+          piperProvider.generate("second", named()),
+        ]);
+      } finally {
+        now.mockRestore();
+      }
+
+      const outputFiles = spawnMock.mock.calls.map(([, args]) => args[3]);
+      expect(outputFiles).toHaveLength(2);
+      expect(new Set(outputFiles).size).toBe(2);
     });
   });
 
