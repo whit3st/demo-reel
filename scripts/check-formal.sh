@@ -2,17 +2,27 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-JAR="${TLA_JAR:-$ROOT/.tla/tla2tools.jar}"
-SHA256="df7cef5d37bcca879817424c001696e07fd094d68a72690449af3045fd972469"
-URL="https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar"
+VERSION="1.7.4"
+JAR="${TLA_JAR:-$ROOT/.tla/tla2tools-$VERSION.jar}"
+SHA256="936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+URL="https://github.com/tlaplus/tlaplus/releases/download/v$VERSION/tla2tools.jar"
+
+verify_jar() {
+  echo "$SHA256  $1" | sha256sum -c -
+}
 
 if [ ! -f "$JAR" ]; then
   mkdir -p "$(dirname "$JAR")"
   echo "Downloading pinned tla2tools.jar"
-  curl -fsSL -o "$JAR" "$URL"
+  DOWNLOAD="$(mktemp "$JAR.XXXXXX")"
+  trap 'rm -f "$DOWNLOAD"' EXIT
+  curl -fsSL -o "$DOWNLOAD" "$URL"
+  verify_jar "$DOWNLOAD"
+  mv "$DOWNLOAD" "$JAR"
+  trap - EXIT
 fi
 
-echo "$SHA256  $JAR" | sha256sum -c -
+verify_jar "$JAR"
 
 LOG_DIR="$(mktemp -d)"
 cleanup() {

@@ -92,8 +92,9 @@ step-duration estimation — all addressed below.
 - The model deliberately excludes stdout chunk framing (covered by protocol
   tests) and the process-exit hook (covered by cleanup tests).
 - `tla2tools.jar` is pinned by SHA256
-  `df7cef5d37bcca879817424c001696e07fd094d68a72690449af3045fd972469`
-  (v1.8.0).
+  `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`
+  (v1.7.4). The v1.8.0 release asset was replaced upstream on 2026-12-24, which
+  invalidated its pin; v1.7.4 has not changed since August 2024.
 
 ### Why not Lean 4 here
 

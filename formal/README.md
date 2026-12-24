@@ -14,7 +14,7 @@ shutdown.
 bash scripts/check-formal.sh
 ```
 
-The script downloads `tla2tools.jar` v1.8.0 once (SHA256 pinned), runs the
+The script downloads `tla2tools.jar` v1.7.4 once (SHA256 pinned), runs the
 fixed model, then runs the negative model and asserts that it fails for the
 intended invariant.
 
