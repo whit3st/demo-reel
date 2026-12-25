@@ -30,6 +30,7 @@ export { registerTTSProvider, getTTSProvider };
 
 import { piperProvider } from "../voice/piper.js";
 import { chatterboxProvider, chatterboxMultilingualProvider } from "../voice/chatterbox.js";
+import { shutdownPythonWorkers } from "../voice/python-worker.js";
 import { openaiProvider } from "../voice/openai.js";
 import { elevenlabsProvider } from "../voice/elevenlabs.js";
 
@@ -53,10 +54,27 @@ export function applyPronunciation(text: string, pronunciation?: Record<string, 
   return result;
 }
 
+interface VoiceSegmentOptions {
+  noCache?: boolean;
+  verbose?: boolean;
+}
+
 export async function generateVoiceSegments(
   script: DemoScript,
   voice: VoiceConfig,
-  options: { noCache?: boolean; verbose?: boolean } = {},
+  options: VoiceSegmentOptions = {},
+): Promise<VoiceSegment[]> {
+  try {
+    return await speakScenes(script, voice, options);
+  } finally {
+    shutdownPythonWorkers();
+  }
+}
+
+async function speakScenes(
+  script: DemoScript,
+  voice: VoiceConfig,
+  options: VoiceSegmentOptions,
 ): Promise<VoiceSegment[]> {
   const provider = getTTSProvider(voice.provider);
   const segments: VoiceSegment[] = [];

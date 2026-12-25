@@ -215,9 +215,9 @@ for (const file of strictSchemaFiles) {
 const envBoundaryAllowlist = new Set([
   "src/browser/launcher.ts",
   "src/piper.ts",
-  "src/voice/chatterbox.ts",
   "src/voice/elevenlabs.ts",
   "src/voice/piper.ts",
+  "src/voice/python-worker.ts",
 ]);
 for (const file of sourceFiles) {
   if (envBoundaryAllowlist.has(rel(file))) continue;

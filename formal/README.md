@@ -1,12 +1,12 @@
 # Formal models
 
 TLA+ is used where the failure mode is an interleaving that unit tests do not
-reliably hit: the persistent Chatterbox worker can die, reply out of order, or
+reliably hit: a persistent Python voice worker (Chatterbox or Qwen) can die, reply out of order, or
 be shut down while callers are waiting.
 
 ## ChatterboxWorker
 
-Models `src/voice/chatterbox.ts` (see the `Models:` header in the spec). It
+Models `src/voice/python-worker.ts` (see the `Models:` header in the spec). It
 covers request submission, replies, worker death (clean and failing codes) and
 shutdown.
 

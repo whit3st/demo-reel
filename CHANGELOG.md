@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Local voice models are released as soon as the narration is generated, so Chatterbox no longer holds several GB of memory while the video records.
 - The CLI no longer fails with `Cannot find package 'tsx'` when demo-reel is installed with pnpm; the loader is now resolved from demo-reel's own install instead of the current folder.
 - The camera, narration and scene cuts are timed from the first captured video frame instead of from when the page was opened, which put them up to about 25 ms off.
 - `scroll` steps move the page as often as the browser can keep up instead of in fixed 80px steps, so scrolling is smoother, and their duration follows the distance (0.4 ms per pixel) instead of stretching on a slow machine.
