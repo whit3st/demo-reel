@@ -47,7 +47,17 @@ const {
   restoreSessionMock: vi.fn(),
   runStepSimpleMock: vi.fn(),
   launchMock: vi.fn(),
-  pageMock: { close: vi.fn(), video: vi.fn(), goto: vi.fn() },
+  pageMock: {
+    close: vi.fn(),
+    video: vi.fn(),
+    goto: vi.fn(),
+    screencast: {
+      start: vi.fn(async ({ onFrame }: { onFrame: (frame: { timestamp: number }) => void }) =>
+        onFrame({ timestamp: Date.now() }),
+      ),
+      stop: vi.fn(),
+    },
+  },
   contextMock: {
     newPage: vi.fn(),
     newCDPSession: vi.fn(),
@@ -710,6 +720,7 @@ describe("runVideoScenario", () => {
           goto: vi.fn(),
           close: vi.fn().mockResolvedValue(undefined),
           video: vi.fn().mockReturnValue(null),
+          screencast: pageMock.screencast,
         }),
         setDefaultTimeout: vi.fn(),
         close: vi.fn().mockResolvedValue(undefined),
