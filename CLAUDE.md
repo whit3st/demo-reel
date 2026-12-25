@@ -52,35 +52,37 @@ Scene-owned steps (`scenes[].steps[]`) are normalized into the runtime format (f
 `generate()` composes stages via `runPipeline()`:
 
 1. Validate and normalize config
-2. Generate voiceover via local TTS (Piper, Chatterbox, Chatterbox Multilingual, OpenAI, or ElevenLabs)
+2. Generate voiceover via local TTS (Piper, Chatterbox, Chatterbox Multilingual, Qwen, OpenAI, or ElevenLabs)
 3. Narration auto-sync to audio timing
 4. Execute recording via Playwright locally
 
 ### Key Source Files
 
-| File                      | Purpose                                                               |
-| ------------------------- | --------------------------------------------------------------------- |
-| `src/index.ts`            | Main entry: `generate()`, `defineConfig()`                            |
-| `src/cli.ts`              | CLI parser and entry point                                            |
-| `src/schemas/`            | Zod schemas barrel: primitives/selector/config/steps/scenes/transform |
-| `src/runner/`             | Playwright step execution barrel: cursor/camera/steps/scene-tracking  |
-| `src/video-handler.ts`    | Browser launch, auth, recording orchestration                         |
-| `src/config-loader.ts`    | Load `.ts`/`.json` config files                                       |
-| `src/narration-sync.ts`   | Audio-first step timing sync                                          |
-| `src/audio-processor.ts`  | FFmpeg audio/video merging                                            |
-| `src/voice/chatterbox.ts` | Chatterbox provider: Python worker lifecycle + JSON-lines protocol    |
-| `src/script/`             | AI script generation pipeline (crawler, generator, TTS, assembler)    |
-| `src/commands/`           | Command pattern CLI implementation                                    |
+| File                         | Purpose                                                               |
+| ---------------------------- | --------------------------------------------------------------------- |
+| `src/index.ts`               | Main entry: `generate()`, `defineConfig()`                            |
+| `src/cli.ts`                 | CLI parser and entry point                                            |
+| `src/schemas/`               | Zod schemas barrel: primitives/selector/config/steps/scenes/transform |
+| `src/runner/`                | Playwright step execution barrel: cursor/camera/steps/scene-tracking  |
+| `src/video-handler.ts`       | Browser launch, auth, recording orchestration                         |
+| `src/config-loader.ts`       | Load `.ts`/`.json` config files                                       |
+| `src/narration-sync.ts`      | Audio-first step timing sync                                          |
+| `src/audio-processor.ts`     | FFmpeg audio/video merging                                            |
+| `src/voice/python-worker.ts` | Python voice workers: lifecycle + JSON-lines protocol                 |
+| `src/script/`                | AI script generation pipeline (crawler, generator, TTS, assembler)    |
+| `src/commands/`              | Command pattern CLI implementation                                    |
 
 ### TTS Provider Abstraction
 
-Five providers with pluggable interface: **Piper** (local/free, default), **Chatterbox** (local/free, English), **Chatterbox Multilingual** (local/free, 23 languages), **OpenAI**, **ElevenLabs**. Audio is cached by content hash.
+Six providers with pluggable interface: **Piper** (local/free, default), **Chatterbox** (local/free, English), **Chatterbox Multilingual** (local/free, 23 languages), **Qwen** (local/free, 10 languages), **OpenAI**, **ElevenLabs**. Audio is cached by content hash.
 
 The two Chatterbox providers are deliberately separate rather than one provider with a language switch — they are different checkpoints (`ResembleAI/chatterbox-turbo` vs `ResembleAI/chatterbox`) with different sampling defaults, and the multilingual `generate()` takes `language_id` as a required positional argument while turbo has no such parameter.
 
-Both are driven by the same persistent Python worker (`src/voice/chatterbox_worker.py`) over a JSON-lines stdin/stdout protocol, selected via the `CHATTERBOX_MODEL` env var. The worker is spawned per checkpoint and reused for the whole run, so the model load is paid once rather than per narration line. Chatterbox has no native pace control, so `speed` is applied via FFmpeg `atempo` in `src/voice/chatterbox.ts`.
+Both are driven by the same persistent Python worker (`src/voice/chatterbox_worker.py`) over a JSON-lines stdin/stdout protocol, selected via the `CHATTERBOX_MODEL` env var. The worker is spawned per checkpoint and reused for every line, so the model load is paid once rather than per narration line. Chatterbox has no native pace control, so `speed` is applied via FFmpeg `atempo` in `src/voice/python-provider.ts`.
 
-`cacheKey()` appends `language` only when the config has one, keeping keys byte-identical for providers that don't — adding the multilingual provider does not invalidate existing cached audio.
+Qwen uses the same worker module with its own script (`src/voice/qwen_worker.py`) and its own Python environment, because `qwen-tts` pins exact library versions. `voice` loads the CustomVoice checkpoint and `voicePath` the Base (cloning) checkpoint, selected via `QWEN_TTS_MODEL`. Tests must never run the real models; they use a fake process or stub Python modules.
+
+`cacheKey()` appends `language`, `instruct` and `referenceText` only when the config has them, keeping keys byte-identical for providers that don't — adding the multilingual provider does not invalidate existing cached audio.
 
 ### Narration Auto-Sync (`src/narration-sync.ts`)
 

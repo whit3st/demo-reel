@@ -1,9 +1,9 @@
 --------------------------- MODULE ChatterboxWorker ---------------------------
 (*
-Models: src/voice/chatterbox.ts
+Models: src/voice/python-worker.ts
 
-The persistent Chatterbox worker is spawned once per checkpoint and driven over
-a JSON-lines protocol. Every request is keyed by a monotonically increasing id
+A persistent Python voice worker (Chatterbox or Qwen) is spawned once per
+checkpoint and driven over a JSON-lines protocol. Every request is keyed by a monotonically increasing id
 and parked in a pending map until the worker replies or dies. The dangerous
 interleaving is worker death: if the close handler fails to reject everything
 in flight, callers await a reply that can no longer arrive and the CLI hangs.

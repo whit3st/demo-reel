@@ -24,7 +24,7 @@ await generate(
     outputFormat: "mp4",
 
     voice: {
-      provider: "piper", // "piper" | "chatterbox" | "chatterbox-multilingual" (local/free) | "openai" | "elevenlabs"
+      provider: "piper", // "piper" | "chatterbox" | "chatterbox-multilingual" | "qwen" (local/free) | "openai" | "elevenlabs"
       voice: "en_US-amy-medium", // auto-downloaded on first use
     },
 
@@ -130,6 +130,7 @@ should identify content that is rendered only when the desired scene is ready.
 - **FFmpeg** — for video/audio processing (installed via `ffmpeg-static` or system package)
 - **Piper** (optional) — for local TTS voiceover (auto-downloaded on first use, no setup needed)
 - **Chatterbox** (optional) — highest-quality local TTS, English or 23 languages; needs a one-time Python env (see [Provider Details](#provider-details))
+- **Qwen3-TTS** (optional) — local TTS with built-in voices you can direct, or voice cloning; needs its own one-time Python env (see [Provider Details](#provider-details))
 - **API keys** (optional) — `ELEVENLABS_KEY` or `OPENAI_API_KEY` for cloud TTS
 
 ## Claude Code Integration
@@ -196,7 +197,7 @@ See `docs/modules/commands.md` (`track` command) for guidance for AI tools that 
 
 ```typescript
 voice: {
-  provider: "piper",             // "piper" | "chatterbox" | "chatterbox-multilingual" | "openai" | "elevenlabs"
+  provider: "piper",             // "piper" | "chatterbox" | "chatterbox-multilingual" | "qwen" | "openai" | "elevenlabs"
   voice: "en_US-amy-medium",      // any voice name or ID supported by the provider
   speed: 1.0,
   pronunciation: {                // word replacements before TTS
@@ -255,6 +256,48 @@ VIRTUAL_ENV=~/.local/share/demo-reel-tts/venv uv pip install chatterbox-tts
 ```
 
 Both providers look for `~/.local/share/demo-reel-tts/venv/bin/python`, then fall back to `python3`. Override with `DEMO_REEL_CHATTERBOX_PYTHON`. Model weights download on first use and are cached under `~/.cache/huggingface`.
+
+#### Qwen3-TTS (local, free)
+
+Use a built-in voice and say how it should sound:
+
+```typescript
+voice: {
+  provider: "qwen",
+  voice: "Ryan",
+  language: "English",
+  instruct: "Warm and upbeat, like a product trailer",  // optional
+}
+```
+
+Or clone a voice from a short clip. Add `referenceText`, the exact words spoken in the clip, for a closer match:
+
+```typescript
+voice: {
+  provider: "qwen",
+  voicePath: "./voices/narrator.wav",
+  referenceText: "The exact words spoken in the clip.",
+  language: "English",
+}
+```
+
+`instruct` works only with the built-in voices, and `referenceText` only with `voicePath`; other combinations are rejected at config-validation time.
+
+- **Voices:** `Ryan` and `Aiden` (native English), `Vivian`, `Serena`, `Uncle_Fu`, `Dylan` and `Eric` (native Chinese), `Ono_Anna` (native Japanese), `Sohee` (native Korean). Every voice can speak every language, but sounds best in its own.
+- **Languages:** `Chinese` `English` `French` `German` `Italian` `Japanese` `Korean` `Portuguese` `Russian` `Spanish`. For others, such as Turkish or Dutch, use `chatterbox-multilingual`.
+
+Built-in voices and cloning use two different 1.7B models, each a download of about 4 GB on first use, cached under `~/.cache/huggingface`. On a CPU it needs about 9 GB of free memory and is slow: about 7-8 seconds per second of speech on a 20-thread machine, plus about 15 seconds to load the model once per run. Finished lines are cached. `speed` is applied with FFmpeg `atempo`.
+
+Setup (Qwen pins its own library versions, so it needs a separate environment from Chatterbox):
+
+```bash
+uv venv --python 3.12 ~/.local/share/demo-reel-qwen/venv
+VIRTUAL_ENV=~/.local/share/demo-reel-qwen/venv uv pip install \
+  --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchaudio==2.8.0
+VIRTUAL_ENV=~/.local/share/demo-reel-qwen/venv uv pip install qwen-tts==0.1.1
+```
+
+The provider looks for `~/.local/share/demo-reel-qwen/venv/bin/python`, then falls back to `python3`. Override with `DEMO_REEL_QWEN_PYTHON`. For an NVIDIA GPU, install a CUDA build of torch and set `QWEN_TTS_DEVICE=cuda:0`. `QWEN_TTS_THREADS` limits CPU threads.
 
 **OpenAI** — voice is an OpenAI TTS voice name (e.g. `alloy`, `nova`, `shimmer`). Requires `OPENAI_API_KEY` env var.
 

@@ -106,6 +106,7 @@ interface Command {
 - `ElevenLabsProvider` — cloud, curated voice IDs
 - `ChatterboxProvider` — local/free, English-only (turbo checkpoint)
 - `ChatterboxMultilingualProvider` — local/free, 23 languages
+- `QwenProvider` — local/free, built-in voices with direction or cloning, 10 languages
 
 **Selector Strategy** — Six resolution strategies prioritized:
 

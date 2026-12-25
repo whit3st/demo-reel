@@ -4,8 +4,6 @@ const runPipelineMock = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 
 vi.mock("../src/pipeline/orchestrator.js", () => ({ runPipeline: runPipelineMock }));
 
-vi.mock("../src/voice/chatterbox.js", () => ({ shutdownChatterbox: vi.fn() }));
-
 vi.mock("../src/browser/pool.js", () => ({
   BrowserPool: vi.fn().mockImplementation(function (this: any) {
     this.acquire = vi.fn();

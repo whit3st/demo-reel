@@ -223,13 +223,14 @@ export function resolveVoiceConfig(overrides?: VoiceConfigOverrides): VoiceConfi
 export function getVoiceName(config: VoiceConfig): string
 ```
 
-**Five providers:**
+**Six providers:**
 
 1. **Piper** — `voice` (model name) or `voicePath` (custom .onnx)
 2. **OpenAI** — `voice` (any voice name string)
 3. **ElevenLabs** — `voice` (any voice ID string)
 4. **Chatterbox** — local turbo checkpoint (English)
 5. **Chatterbox Multilingual** — local checkpoint (23 languages)
+6. **Qwen** — `voice` (built-in) with optional `instruct`, or `voicePath` with optional `referenceText`
 
 All support: `speed` (0.5-2.0), `pronunciation` (word replacements map).
 

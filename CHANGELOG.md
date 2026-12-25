@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The architecture ratchet (`scripts/check-architecture.mjs`, enforced in CI) now also forbids suppression comments (`@ts-ignore` and friends), `as unknown as` double casts, silent catches (empty, comment-only, or empty promise handlers that swallow an error without logging it), `ffprobe` references, non-strict config schemas, and `process.env` reads outside the allowlisted boundary modules.
+- `voice.provider: "qwen"` generates narration locally with Qwen3-TTS: nine built-in voices that follow an optional `instruct` ("Warm and upbeat"), or a voice cloned from a clip with `voicePath` and `referenceText`, in ten languages. It needs a one-time Python setup, described in the README.
 - `video.fps` sets the frame rate of the recording and the camera, from 25 (default) to 60, for smoother cursor movement, typing and scrolling.
 
 ### Changed
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Local voice models are released as soon as the narration is generated, so Chatterbox no longer holds several GB of memory while the video records.
 - The CLI no longer fails with `Cannot find package 'tsx'` when demo-reel is installed with pnpm; the loader is now resolved from demo-reel's own install instead of the current folder.
 - The camera, narration and scene cuts are timed from the first captured video frame instead of from when the page was opened, which put them up to about 25 ms off.
 - `scroll` steps move the page as often as the browser can keep up instead of in fixed 80px steps, so scrolling is smoother, and their duration follows the distance (0.4 ms per pixel) instead of stretching on a slow machine.

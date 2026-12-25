@@ -24,6 +24,8 @@ interface VoiceConfigOverridesSource {
   voice?: string;
   voicePath?: string;
   language?: string;
+  instruct?: string;
+  referenceText?: string;
   speed?: number;
   pronunciation?: Record<string, string>;
 }
@@ -63,6 +65,7 @@ function pickVoiceOverrides(source: unknown): VoiceConfigOverridesSource {
       value.provider === "piper" ||
       value.provider === "chatterbox" ||
       value.provider === "chatterbox-multilingual" ||
+      value.provider === "qwen" ||
       value.provider === "openai" ||
       value.provider === "elevenlabs"
         ? value.provider
@@ -70,6 +73,8 @@ function pickVoiceOverrides(source: unknown): VoiceConfigOverridesSource {
     voice: typeof value.voice === "string" ? value.voice : undefined,
     voicePath: typeof value.voicePath === "string" ? value.voicePath : undefined,
     language: typeof value.language === "string" ? value.language : undefined,
+    instruct: typeof value.instruct === "string" ? value.instruct : undefined,
+    referenceText: typeof value.referenceText === "string" ? value.referenceText : undefined,
     speed: typeof value.speed === "number" ? value.speed : undefined,
     pronunciation:
       typeof value.pronunciation === "object" && value.pronunciation !== null
@@ -143,6 +148,8 @@ export async function main() {
       voicePath: scriptVoice.voicePath ?? productConfig.voicePath,
       voice: cliVoice ?? scriptVoice.voice ?? productConfig.voice,
       language: cliLanguage ?? scriptVoice.language ?? productConfig.language,
+      instruct: scriptVoice.instruct ?? productConfig.instruct,
+      referenceText: scriptVoice.referenceText ?? productConfig.referenceText,
       speed: cliSpeed ?? scriptVoice.speed ?? productConfig.speed,
       pronunciation: cliPronunciation ?? scriptVoice.pronunciation ?? productConfig.pronunciation,
     });

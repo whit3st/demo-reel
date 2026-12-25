@@ -17,16 +17,19 @@ function fileFingerprint(path: string): string {
 }
 
 export function cacheKey(text: string, voice: VoiceConfig): string {
-  // Appended only when present, so keys for providers without a language stay
-  // byte-identical to previously cached ones.
+  // Each part is appended only when present, so keys for providers without it
+  // stay byte-identical to previously cached ones.
   const language = "language" in voice && voice.language ? `|${voice.language}` : "";
+  const instruct = "instruct" in voice && voice.instruct ? `|instruct:${voice.instruct}` : "";
+  const reference =
+    "referenceText" in voice && voice.referenceText ? `|reference:${voice.referenceText}` : "";
   const file =
     "voicePath" in voice && typeof voice.voicePath === "string"
       ? `|file:${fileFingerprint(voice.voicePath)}`
       : "";
   return createHash("sha256")
     .update(
-      `${VOICE_CACHE_VERSION}|${text}|${voice.provider}|${getVoiceName(voice)}|${voice.speed}${language}${file}`,
+      `${VOICE_CACHE_VERSION}|${text}|${voice.provider}|${getVoiceName(voice)}|${voice.speed}${language}${instruct}${reference}${file}`,
     )
     .digest("hex")
     .slice(0, 16);

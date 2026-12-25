@@ -33,7 +33,11 @@ async function loadChatterbox() {
   vi.resetModules();
   child = new FakeChildProcess();
   spawnMock.mockReturnValue(child);
-  return import("../src/voice/chatterbox.js");
+  const [providers, { shutdownPythonWorkers }] = await Promise.all([
+    import("../src/voice/chatterbox.js"),
+    import("../src/voice/python-worker.js"),
+  ]);
+  return { ...providers, shutdownPythonWorkers };
 }
 
 /** Let the worker finish its handshake so generate() can proceed. */
@@ -59,8 +63,8 @@ describe("chatterbox worker protocol", () => {
   });
 
   afterEach(async () => {
-    const { shutdownChatterbox } = await import("../src/voice/chatterbox.js");
-    shutdownChatterbox();
+    const { shutdownPythonWorkers } = await import("../src/voice/python-worker.js");
+    shutdownPythonWorkers();
   });
 
   describe("JSON-lines framing", () => {
@@ -169,12 +173,12 @@ describe("chatterbox worker protocol", () => {
     });
 
     it("rejects pending requests when the worker is shut down mid-flight", async () => {
-      const { chatterboxProvider, shutdownChatterbox } = await loadChatterbox();
+      const { chatterboxProvider, shutdownPythonWorkers } = await loadChatterbox();
 
       const promise = chatterboxProvider.generate("hello", options);
       handshake();
       await vi.waitFor(() => expect(child.requests.length).toBeGreaterThan(0));
-      shutdownChatterbox();
+      shutdownPythonWorkers();
 
       await expect(promise).rejects.toThrow(/shut down/);
     });
@@ -287,9 +291,9 @@ describe("chatterbox worker protocol", () => {
     });
   });
 
-  describe("shutdownChatterbox", () => {
+  describe("shutdownPythonWorkers", () => {
     it("asks the worker to exit and kills the process", async () => {
-      const { chatterboxProvider, shutdownChatterbox } = await loadChatterbox();
+      const { chatterboxProvider, shutdownPythonWorkers } = await loadChatterbox();
 
       const promise = chatterboxProvider.generate("hello", options);
       handshake();
@@ -297,16 +301,16 @@ describe("chatterbox worker protocol", () => {
       child.emitMessage({ id: child.requests[0].id, ok: true, path: "/tmp/out.wav" });
       await promise;
 
-      shutdownChatterbox();
+      shutdownPythonWorkers();
 
       expect(child.written.some((line) => line.includes('"shutdown"'))).toBe(true);
       expect(child.kill).toHaveBeenCalled();
     });
 
     it("is safe to call when no worker was ever started", async () => {
-      const { shutdownChatterbox } = await loadChatterbox();
+      const { shutdownPythonWorkers } = await loadChatterbox();
 
-      expect(() => shutdownChatterbox()).not.toThrow();
+      expect(() => shutdownPythonWorkers()).not.toThrow();
     });
   });
 });
