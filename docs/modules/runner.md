@@ -120,7 +120,7 @@ themselves, not from animating the page.
 
 - `moveMouseBezier(page, state, targetX, targetY, motion, rng)` — Bezier curve interpolation with easing
 - `humanClick(page, locator, state, motion, start, rng)` — Move to element + mouse down/delay/up
-- `humanScroll(page, deltaX, deltaY, motion)` — Eased scroll with step interpolation
+- `humanScroll(page, deltaX, deltaY, motion)` — Eased scroll driven by elapsed time (0.4 ms per pixel, at least 100 ms)
 - `humanMoveToLocator(page, locator, state, motion, start, rng)` — Move cursor to element center
 
 **Bezier math:**

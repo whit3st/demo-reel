@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("playwright", () => ({ chromium: { launch: vi.fn() } }));
 
@@ -17,16 +17,32 @@ const sumDeltas = (page: FakePage) =>
 /**
  * humanScroll eases a scroll across several mouse.wheel calls. Each call sends
  * the *difference* between the eased target and what has been scrolled so far,
- * which is the only way to avoid rounding drift accumulating across steps — and
+ * which is the only way to avoid rounding drift accumulating across frames — and
  * exactly where an off-by-one in the loop bounds would silently under-scroll,
  * leaving the page a few pixels short with nothing failing.
  */
 describe("humanScroll", () => {
   let page: FakePage;
 
+  const elapse = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+  const durationOf = async (dx: number, dy: number) => {
+    const startedAt = Date.now();
+    await humanScroll(asPage(page), dx, dy, motion);
+    return Date.now() - startedAt;
+  };
+
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ["Date"] });
     page = createFakePage();
+    page.waitForTimeout.mockImplementation(async (ms: number) => {
+      elapse(ms);
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe("total distance", () => {
@@ -47,36 +63,50 @@ describe("humanScroll", () => {
 
     // easeInOutCubic(steps/steps) must be exactly 1, otherwise the final
     // position falls short of the requested delta.
-    it("lands exactly on target for a delta that does not divide evenly by the step size", async () => {
+    it("lands exactly on target for a delta that does not divide evenly across frames", async () => {
       await humanScroll(asPage(page), 0, 999, motion);
 
       expect(sumDeltas(page).y).toBe(999);
     });
   });
 
-  describe("step count", () => {
-    it("uses a minimum of 3 steps for a short scroll", async () => {
+  describe("duration", () => {
+    it("takes 0.4ms per pixel", async () => {
+      expect(await durationOf(0, 1000)).toBe(400);
+    });
+
+    it("is sized by the dominant axis", async () => {
+      expect(await durationOf(-1000, 40)).toBe(400);
+    });
+
+    it("never drops below 100ms, so a short scroll still eases", async () => {
+      const duration = await durationOf(0, 10);
+
+      expect(duration).toBeGreaterThanOrEqual(100);
+      expect(duration).toBeLessThan(110);
+    });
+
+    it("does not grow when each wheel event is slow", async () => {
+      page.mouse.wheel.mockImplementation(async () => {
+        elapse(30);
+      });
+
+      expect(await durationOf(0, 1000)).toBeLessThanOrEqual(430);
+      expect(sumDeltas(page).y).toBe(1000);
+    });
+  });
+
+  describe("smoothness", () => {
+    it("moves the page at least once per frame of a 60 fps recording", async () => {
+      const duration = await durationOf(0, 1400);
+
+      expect(page.mouse.wheel.mock.calls.length).toBeGreaterThanOrEqual((duration / 1000) * 60);
+    });
+
+    it("sends no empty wheel events", async () => {
       await humanScroll(asPage(page), 0, 10, motion);
 
-      expect(page.mouse.wheel).toHaveBeenCalledTimes(3);
-    });
-
-    it("scales the step count with distance at 80px per step", async () => {
-      await humanScroll(asPage(page), 0, 800, motion);
-
-      expect(page.mouse.wheel).toHaveBeenCalledTimes(10);
-    });
-
-    it("rounds the step count up", async () => {
-      await humanScroll(asPage(page), 0, 801, motion);
-
-      expect(page.mouse.wheel).toHaveBeenCalledTimes(11);
-    });
-
-    it("sizes steps by the dominant axis", async () => {
-      await humanScroll(asPage(page), 800, 40, motion);
-
-      expect(page.mouse.wheel).toHaveBeenCalledTimes(10);
+      expect(wheelDeltas(page)).not.toContainEqual({ x: 0, y: 0 });
     });
   });
 
@@ -108,13 +138,6 @@ describe("humanScroll", () => {
 
       expect(middle).toBeGreaterThan(deltas[0]);
       expect(middle).toBeGreaterThan(deltas[deltas.length - 1]);
-    });
-
-    it("paces the steps with a wait between each", async () => {
-      await humanScroll(asPage(page), 0, 800, motion);
-
-      expect(page.waitForTimeout).toHaveBeenCalledTimes(10);
-      expect(page.waitForTimeout).toHaveBeenCalledWith(16);
     });
   });
 });

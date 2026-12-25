@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The CLI no longer fails with `Cannot find package 'tsx'` when demo-reel is installed with pnpm; the loader is now resolved from demo-reel's own install instead of the current folder.
+- `scroll` steps move the page as often as the browser can keep up instead of in fixed 80px steps, so scrolling is smoother, and their duration follows the distance (0.4 ms per pixel) instead of stretching on a slow machine.
 - Errors previously swallowed silently (cleanup, browser close, temp-file removal, cursor injection, network-idle waits) are now logged with context before the existing fallback continues.
 - Pipeline cleanup steps (`postSteps`/`cleanup`) now run even when an earlier stage fails; teardown is a guaranteed pipeline phase instead of the last stage in a fail-fast list, and a teardown failure no longer masks the original error.
 - Signal cleanup is installed by the cleanup registry on first resource registration instead of only by the CLI, so programmatic `generate()` callers also get browsers closed on Ctrl-C.

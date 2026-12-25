@@ -78,6 +78,36 @@ const ensureMouseStart = async (page: Page, state: MouseState, start: Point) => 
   state.onPointerMove?.(start);
 };
 
+const MIN_FRAME_MS = 8;
+
+// Drives motion by elapsed wall-clock time, not a fixed step count. Each input
+// event costs a CDP round-trip (~15-25ms), which a fixed-step model ignores: its
+// real duration stretches with distance and recording load, desyncing recordings
+// from dry-run timing. Here the duration stays faithful and the frame count
+// adapts to the machine.
+const driveOverTime = async (
+  page: Page,
+  durationMs: number,
+  drawFrame: (progress: number) => Promise<void>,
+) => {
+  const startedAt = Date.now();
+
+  for (;;) {
+    const frameStart = Date.now();
+    const progress = Math.min(1, (frameStart - startedAt) / durationMs);
+    await drawFrame(progress);
+
+    if (progress >= 1) {
+      break;
+    }
+
+    const frameElapsed = Date.now() - frameStart;
+    if (frameElapsed < MIN_FRAME_MS) {
+      await page.waitForTimeout(MIN_FRAME_MS - frameElapsed);
+    }
+  }
+};
+
 export const moveMouseBezier = async (
   page: Page,
   state: MouseState,
@@ -104,33 +134,11 @@ export const moveMouseBezier = async (
   const { control1, control2 } = getBezierControlPoints(start, end, motion, rng);
   const easing = easingLookup[motion.curve.easing];
 
-  // Drive the curve by elapsed wall-clock time, not a fixed step count. Each
-  // page.mouse.move() costs ~15-25ms (a CDP round-trip), which the old
-  // fixed-step model ignored — it only budgeted the per-step waitForTimeout, so
-  // real move time ran ~1.7-3x past moveDurationMs, scaling with distance (and
-  // worse under recording load). That desynced recordings from dry-run timing,
-  // most visibly on dialog scenes with long cursor travel. Time-driving keeps
-  // the total duration faithful; the frame count adapts to machine/recording load.
-  const MIN_FRAME_MS = 8;
-  const startedAt = Date.now();
-
-  for (;;) {
-    const frameStart = Date.now();
-    const progress = Math.min(1, (frameStart - startedAt) / motion.moveDurationMs);
-    const eased = easing(progress);
-    const point = cubicBezierPoint(eased, start, control1, control2, end);
+  await driveOverTime(page, motion.moveDurationMs, async (progress) => {
+    const point = cubicBezierPoint(easing(progress), start, control1, control2, end);
     await page.mouse.move(point.x, point.y);
     state.onPointerMove?.(point);
-
-    if (progress >= 1) {
-      break;
-    }
-
-    const frameElapsed = Date.now() - frameStart;
-    if (frameElapsed < MIN_FRAME_MS) {
-      await page.waitForTimeout(MIN_FRAME_MS - frameElapsed);
-    }
-  }
+  });
 
   state.position = end;
 };
@@ -168,8 +176,8 @@ export const humanMoveToLocator = async (
   return target;
 };
 
-const SCROLL_STEP_PX = 80;
-const SCROLL_STEP_DELAY_MS = 16;
+const SCROLL_MS_PER_PX = 0.4;
+const MIN_SCROLL_MS = 100;
 
 export const humanScroll = async (
   page: Page,
@@ -182,17 +190,20 @@ export const humanScroll = async (
     return;
   }
 
-  const steps = Math.max(3, Math.ceil(totalDistance / SCROLL_STEP_PX));
+  const durationMs = Math.max(MIN_SCROLL_MS, totalDistance * SCROLL_MS_PER_PX);
   let scrolledX = 0;
   let scrolledY = 0;
 
-  for (let i = 1; i <= steps; i += 1) {
-    const eased = easeInOutCubic(i / steps);
+  await driveOverTime(page, durationMs, async (progress) => {
+    const eased = easeInOutCubic(progress);
     const targetX = Math.round(deltaX * eased);
     const targetY = Math.round(deltaY * eased);
+    if (targetX === scrolledX && targetY === scrolledY) {
+      return;
+    }
+
     await page.mouse.wheel(targetX - scrolledX, targetY - scrolledY);
     scrolledX = targetX;
     scrolledY = targetY;
-    await page.waitForTimeout(SCROLL_STEP_DELAY_MS);
-  }
+  });
 };
