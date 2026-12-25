@@ -101,7 +101,13 @@ describe("voice-cli", () => {
 
     const parsedScript = {
       scenes: [{ steps: [] }],
-      voice: { provider: "piper", voicePath: "model.onnx", speed: 0.9 },
+      voice: {
+        provider: "qwen",
+        voicePath: "me.wav",
+        referenceText: "Hi",
+        instruct: "Warm",
+        speed: 0.9,
+      },
     };
     const voice = { provider: "openai", voice: "nova", speed: 1.2 };
 
@@ -127,7 +133,9 @@ describe("voice-cli", () => {
     expect(resolveVoiceConfigMock).toHaveBeenCalledWith(
       expect.objectContaining({
         provider: "openai",
-        voicePath: "model.onnx",
+        voicePath: "me.wav",
+        referenceText: "Hi",
+        instruct: "Warm",
         voice: "nova",
         speed: 1.2,
         pronunciation: { OpenAI: "Open A I" },

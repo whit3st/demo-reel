@@ -109,7 +109,7 @@ describe("getTTSProvider", () => {
   it("throws for unknown provider with available options", () => {
     expect(() => getTTSProvider("unknown")).toThrow('Unknown TTS provider: "unknown"');
     expect(() => getTTSProvider("unknown")).toThrow(
-      "Available: piper, chatterbox, chatterbox-multilingual, openai, elevenlabs",
+      "Available: piper, chatterbox, chatterbox-multilingual, qwen, openai, elevenlabs",
     );
   });
 });

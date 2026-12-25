@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TTS (Text-to-Speech) provider abstraction for generating voiceover narration audio. Five interchangeable providers, caching by content hash, and text pre-processing with pronunciation overrides. Extracted from `script/tts.ts` (587 lines → 8 focused files).
+TTS (Text-to-Speech) provider abstraction for generating voiceover narration audio. Six interchangeable providers, caching by content hash, and text pre-processing with pronunciation overrides. Extracted from `script/tts.ts` (587 lines → 8 focused files).
 
 ## Location
 
@@ -10,16 +10,20 @@ TTS (Text-to-Speech) provider abstraction for generating voiceover narration aud
 
 ## Files
 
-| File                   | Purpose                                                               |
-| ---------------------- | --------------------------------------------------------------------- |
-| `index.ts`             | `TTSProvider` interface + provider registry                           |
-| `piper.ts`             | Piper provider (local, free, no API key)                              |
-| `openai.ts`            | OpenAI TTS provider (cloud, requires API key)                         |
-| `elevenlabs.ts`        | ElevenLabs provider (cloud, curated voices)                           |
-| `chatterbox.ts`        | Chatterbox providers (turbo + multilingual, persistent Python worker) |
-| `chatterbox_worker.py` | Python inference worker (JSON-lines stdin/stdout protocol)            |
-| `cache.ts`             | Voice audio caching by content hash                                   |
-| `types.ts`             | `VoiceSegment`, `VoiceGenerationOptions`, etc.                        |
+| File                   | Purpose                                                              |
+| ---------------------- | -------------------------------------------------------------------- |
+| `index.ts`             | `TTSProvider` interface + provider registry                          |
+| `piper.ts`             | Piper provider (local, free, no API key)                             |
+| `openai.ts`            | OpenAI TTS provider (cloud, requires API key)                        |
+| `elevenlabs.ts`        | ElevenLabs provider (cloud, curated voices)                          |
+| `chatterbox.ts`        | Chatterbox providers (turbo + multilingual)                          |
+| `chatterbox_worker.py` | Chatterbox inference worker (JSON-lines stdin/stdout protocol)       |
+| `qwen.ts`              | Qwen3-TTS provider (built-in voices with direction, or cloning)      |
+| `qwen_worker.py`       | Qwen inference worker (same protocol)                                |
+| `python-provider.ts`   | Shared generate flow for Python engines (request, MP3 encode, tempo) |
+| `python-worker.ts`     | Persistent Python worker lifecycle and protocol                      |
+| `cache.ts`             | Voice audio caching by content hash                                  |
+| `types.ts`             | `VoiceSegment`, `VoiceGenerationOptions`, etc.                       |
 
 ## Provider Interface
 

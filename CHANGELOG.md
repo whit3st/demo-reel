@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The architecture ratchet (`scripts/check-architecture.mjs`, enforced in CI) now also forbids suppression comments (`@ts-ignore` and friends), `as unknown as` double casts, silent catches (empty, comment-only, or empty promise handlers that swallow an error without logging it), `ffprobe` references, non-strict config schemas, and `process.env` reads outside the allowlisted boundary modules.
+- `voice.provider: "qwen"` generates narration locally with Qwen3-TTS: nine built-in voices that follow an optional `instruct` ("Warm and upbeat"), or a voice cloned from a clip with `voicePath` and `referenceText`, in ten languages. It needs a one-time Python setup, described in the README.
 - `video.fps` sets the frame rate of the recording and the camera, from 25 (default) to 60, for smoother cursor movement, typing and scrolling.
 
 ### Changed

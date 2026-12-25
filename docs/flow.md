@@ -197,6 +197,7 @@ flowchart TD
     B -->|elevenlabs| E[ElevenLabs TTS API]
     B -->|chatterbox| CH[Chatterbox worker (turbo checkpoint)]
     B -->|chatterbox-multilingual| CM[Chatterbox worker (multilingual checkpoint)]
+    B -->|qwen| QW[Qwen worker (custom-voice or base checkpoint)]
 
     C --> F[Piper CLI: text → WAV]
     D --> G[OpenAI API: text → audio buffer]

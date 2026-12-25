@@ -95,6 +95,42 @@ describe("voice-config", () => {
     });
   });
 
+  it("resolves qwen defaults", () => {
+    expect(resolveVoiceConfig({ provider: "qwen" })).toEqual({
+      provider: "qwen",
+      voice: "Ryan",
+      language: "English",
+      speed: 1,
+    });
+  });
+
+  it("resolves qwen with a reference clip and its transcript", () => {
+    expect(
+      resolveVoiceConfig({
+        provider: "qwen",
+        voicePath: "./voices/brand.wav",
+        referenceText: "Welcome to the show",
+        language: "French",
+      }),
+    ).toEqual({
+      provider: "qwen",
+      voicePath: "./voices/brand.wav",
+      referenceText: "Welcome to the show",
+      language: "French",
+      speed: 1,
+    });
+  });
+
+  it.each([
+    ["an unknown voice", { voice: "Bryan" }],
+    ["an unsupported language", { language: "Turkish" }],
+    ["instruct with a cloned voice", { voicePath: "./me.wav", instruct: "Warm" }],
+    ["referenceText without a clip", { voice: "Ryan", referenceText: "Hi" }],
+  ])("rejects qwen with %s", (_, voice) => {
+    expect(voiceConfigSchema.safeParse({ provider: "qwen", ...voice }).success).toBe(false);
+    expect(() => resolveVoiceConfig({ provider: "qwen", ...voice })).toThrow();
+  });
+
   it("resolves chatterbox-multilingual with a default language", () => {
     expect(resolveVoiceConfig({ provider: "chatterbox-multilingual" })).toEqual({
       provider: "chatterbox-multilingual",

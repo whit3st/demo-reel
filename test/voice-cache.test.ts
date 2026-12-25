@@ -36,6 +36,17 @@ describe("cacheKey", () => {
     expect(cacheKey(TEXT, english)).not.toBe(cacheKey(TEXT, dutch));
   });
 
+  it("separates qwen narrations by direction and by clip transcript", () => {
+    const plain = resolveVoiceConfig({ provider: "qwen" });
+    const directed = resolveVoiceConfig({ provider: "qwen", instruct: "Warm" });
+    const clip = { provider: "qwen", voicePath: "/missing/me.wav" } as const;
+    const cloned = resolveVoiceConfig(clip);
+    const transcribed = resolveVoiceConfig({ ...clip, referenceText: "Hi" });
+    const keys = [plain, directed, cloned, transcribed].map((voice) => cacheKey(TEXT, voice));
+
+    expect(new Set(keys).size).toBe(4);
+  });
+
   it("separates the two chatterbox checkpoints", () => {
     const turbo = resolveVoiceConfig({ provider: "chatterbox" });
     const multilingual = resolveVoiceConfig({ provider: "chatterbox-multilingual" });

@@ -134,7 +134,11 @@ src/
 │   ├── openai.ts          # OpenAI provider
 │   ├── elevenlabs.ts      # ElevenLabs provider
 │   ├── chatterbox.ts      # Chatterbox providers (turbo + multilingual)
-│   ├── chatterbox_worker.py # Persistent Python inference worker (JSON-lines)
+│   ├── chatterbox_worker.py # Chatterbox inference worker (JSON-lines)
+│   ├── qwen.ts            # Qwen3-TTS provider (built-in voices + cloning)
+│   ├── qwen_worker.py     # Qwen inference worker (JSON-lines)
+│   ├── python-provider.ts # Shared provider flow for Python engines
+│   ├── python-worker.ts   # Persistent Python worker lifecycle + protocol
 │   ├── cache.ts           # Voice caching
 │   └── types.ts           # VoiceSegment, etc.
 │

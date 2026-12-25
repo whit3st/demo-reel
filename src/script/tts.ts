@@ -31,12 +31,14 @@ export { registerTTSProvider, getTTSProvider };
 import { piperProvider } from "../voice/piper.js";
 import { chatterboxProvider, chatterboxMultilingualProvider } from "../voice/chatterbox.js";
 import { shutdownPythonWorkers } from "../voice/python-worker.js";
+import { qwenProvider } from "../voice/qwen.js";
 import { openaiProvider } from "../voice/openai.js";
 import { elevenlabsProvider } from "../voice/elevenlabs.js";
 
 registerTTSProvider(piperProvider);
 registerTTSProvider(chatterboxProvider);
 registerTTSProvider(chatterboxMultilingualProvider);
+registerTTSProvider(qwenProvider);
 registerTTSProvider(openaiProvider);
 registerTTSProvider(elevenlabsProvider);
 

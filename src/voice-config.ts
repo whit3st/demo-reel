@@ -118,6 +118,62 @@ export const chatterboxMultilingualVoiceConfigSchema = z
   ])
   .describe("Chatterbox multilingual voice configuration");
 
+export const QWEN_VOICES = [
+  "Vivian",
+  "Serena",
+  "Uncle_Fu",
+  "Dylan",
+  "Eric",
+  "Ryan",
+  "Aiden",
+  "Ono_Anna",
+  "Sohee",
+] as const;
+
+export const QWEN_LANGUAGES = [
+  "Chinese",
+  "English",
+  "French",
+  "German",
+  "Italian",
+  "Japanese",
+  "Korean",
+  "Portuguese",
+  "Russian",
+  "Spanish",
+] as const;
+
+const qwenBaseShape = {
+  provider: z.literal("qwen").describe("TTS provider (qwen = Qwen3-TTS, local/free)"),
+  language: z.enum(QWEN_LANGUAGES).default("English").describe("Language of the narration text"),
+  speed: speedSchema,
+  pronunciation: pronunciationSchema,
+};
+
+export const qwenVoiceConfigSchema = z
+  .union([
+    // voicePath schema must come first - it has no defaults, so Zod will try it first
+    z.strictObject({
+      ...qwenBaseShape,
+      voicePath: z.string().min(1).describe("Path to a short reference clip to clone"),
+      referenceText: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Exact transcript of the reference clip; improves the clone"),
+    }),
+    z.strictObject({
+      ...qwenBaseShape,
+      voice: z.enum(QWEN_VOICES).default("Ryan").describe("Built-in Qwen voice"),
+      instruct: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("How to deliver the lines (e.g. 'Warm and upbeat')"),
+    }),
+  ])
+  .describe("Qwen voice configuration");
+
 export const openaiVoiceConfigSchema = z
   .strictObject({
     provider: z.literal("openai").describe("TTS provider (OpenAI cloud voices)"),
@@ -141,6 +197,7 @@ export const voiceConfigSchema = z
     piperVoiceConfigSchema,
     chatterboxVoiceConfigSchema,
     chatterboxMultilingualVoiceConfigSchema,
+    qwenVoiceConfigSchema,
     openaiVoiceConfigSchema,
     elevenLabsVoiceConfigSchema,
   ])
@@ -159,6 +216,8 @@ export interface VoiceConfigOverrides {
   voice?: string;
   voicePath?: string;
   language?: string;
+  instruct?: string;
+  referenceText?: string;
   speed?: number;
   pronunciation?: Record<string, string>;
 }
@@ -226,6 +285,19 @@ export function resolveVoiceConfig(overrides: VoiceConfigOverrides = {}): VoiceC
     return chatterboxMultilingualVoiceConfigSchema.parse({
       provider,
       voice: overrides.voice ?? "default",
+      language,
+      speed,
+      pronunciation,
+    });
+  }
+
+  if (provider === "qwen") {
+    const { voice, voicePath, language, instruct, referenceText } = overrides;
+    return qwenVoiceConfigSchema.parse({
+      provider,
+      ...(voicePath ? { voicePath } : { voice }),
+      ...(instruct ? { instruct } : {}),
+      ...(referenceText ? { referenceText } : {}),
       language,
       speed,
       pronunciation,
