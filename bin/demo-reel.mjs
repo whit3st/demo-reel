@@ -34,9 +34,13 @@ Then use /demo-script in Claude Code to create demo videos collaboratively.`);
   proc.on("close", (code) => process.exit(code ?? 1));
 } else if (args.length > 0) {
   const cliPath = resolve(dirname(fileURLToPath(import.meta.url)), "../dist/cli.js");
-  const proc = spawn(process.execPath, ["--import", "tsx/esm", cliPath, ...args], {
-    stdio: "inherit",
-  });
+  const proc = spawn(
+    process.execPath,
+    ["--import", import.meta.resolve("tsx/esm"), cliPath, ...args],
+    {
+      stdio: "inherit",
+    },
+  );
   forwardSignals(proc);
   proc.on("close", (code) => process.exit(code ?? 1));
 } else {
