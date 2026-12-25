@@ -8,9 +8,8 @@ export interface BrowserSession {
   /** Device pixels captured per CSS pixel; above 1 when the post-production camera needs headroom to crop. */
   captureScale: number;
   /**
-   * Wall clock when the recording began, stamped as close to the first frame as
-   * the API allows — immediately after the page that `recordVideo` captures is
-   * created. Everything between this and the first scene is filmed but was
+   * Wall clock of the first captured frame, which is frame zero of the recorded
+   * file. Everything between this and the first scene is filmed but was
    * never asked for, so the pipeline needs it to know where the scene clock's
    * origin sits inside the video.
    */

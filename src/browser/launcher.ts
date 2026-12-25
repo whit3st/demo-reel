@@ -2,6 +2,7 @@ import { chromium } from "playwright";
 import { join } from "path";
 import type { DemoReelConfig } from "../schemas.js";
 import { captureScaleFor, captureSize } from "./capture-scale.js";
+import { watchFirstFrame } from "./first-frame.js";
 import type { BrowserSession } from "./types.js";
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -85,6 +86,9 @@ export async function launchRecordingBrowser(
   );
   context.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
   const page = await context.newPage();
+  // Frame zero of the file is the first captured frame, which comes some
+  // milliseconds after newPage() returns, so its own timestamp is the origin.
+  const firstFrameAt = await watchFirstFrame(page, DEFAULT_TIMEOUT_MS);
   if (scaled) {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Emulation.setDeviceMetricsOverride", {
@@ -94,17 +98,16 @@ export async function launchRecordingBrowser(
       mobile: false,
     });
   }
-  // Stamped here rather than before newContext: the video begins with the page
-  // that records it, so this is the tightest signal the API offers for frame
-  // zero. Verified against encoded output — recorded duration tracks this clock
-  // to well under a percent.
   return {
     browser,
     context,
     page,
     isRecording: true,
     captureScale,
-    recordingStartedAt: Date.now(),
+    recordingStartedAt: await firstFrameAt().catch(async (error: unknown) => {
+      await browser.close();
+      throw error;
+    }),
   };
 }
 

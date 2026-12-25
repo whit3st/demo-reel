@@ -18,7 +18,7 @@ export interface BrowserSession {
   context: BrowserContext;
   page: Page;
   isRecording: boolean;
-  recordingStartedAt?: number; // stamped right after the recorded page is created
+  recordingStartedAt?: number; // timestamp of the first captured frame, frame zero of the file
   recordingEndedAt?: number; // stamped in closeSession, before the page closes
 }
 ```
@@ -78,6 +78,8 @@ These correspond to the current `startBrowser()`, `startRecording()`, and `stopR
 - Simplified signatures (no `onBrowserCreated` callback — that's `BrowserPool`'s concern)
 - No `tempVideoPath` in the result type (replaced by `isRecording` flag)
 - Consistent return types
+
+`launchRecordingBrowser()` waits for the first captured frame (`first-frame.ts :: watchFirstFrame()`) and fails, closing the browser, if none arrives within 5 seconds.
 
 ## Current → New Mapping
 
