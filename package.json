@@ -73,7 +73,7 @@
     "@vitest/ui": "^5.1.2",
     "dotenv": "^18.0.10",
     "fast-check": "^5.0.1",
-    "oxfmt": "^0.83.0",
+    "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
