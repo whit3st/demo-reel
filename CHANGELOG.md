@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-28
+
 ### Added
 
 - The architecture ratchet (`scripts/check-architecture.mjs`, enforced in CI) now also forbids suppression comments (`@ts-ignore` and friends), `as unknown as` double casts, silent catches (empty, comment-only, or empty promise handlers that swallow an error without logging it), `ffprobe` references, non-strict config schemas, and `process.env` reads outside the allowlisted boundary modules.
